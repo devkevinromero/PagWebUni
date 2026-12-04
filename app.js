@@ -5,9 +5,12 @@ const SUPABASE_URL = "https://eigjqfcskkpooswrmuqz.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_xL-WRiWj8xllbS-qzjJgZg_Cv_5OVPG";
 const ADMIN_EMAIL = "kestebanrquevedo@gmail.com";
 
-// Textos fijos de la plantilla de cartas
-const TITULO = "Zoe F.";
-const FIRMA = "Watari R. ";
+// Categorías de cartas: nombre en el menú y textos fijos de la plantilla
+// (título arriba de la carta y firma abajo). Se cambian aquí.
+const CATEGORIAS = {
+  ella: { nombre: "Para ella", titulo: "Zoe F.", firma: "Watari R. " },
+  el: { nombre: "Para él", titulo: "Watari R.", firma: "Zoe F. " },
+};
 
 // Diseño de las cartas en modo "solo texto" (el mismo CSS de tus cartas)
 const CSS_CARTA = `
@@ -106,6 +109,10 @@ function claveActual() {
   return location.hash.slice(1) || "portafolio";
 }
 
+function claveCategoria(c) {
+  return CATEGORIAS[c && c.categoria] ? c.categoria : "ella";
+}
+
 function etiquetaDe(c) {
   if (c.etiqueta) return c.etiqueta;
   const [y, m, d] = c.fecha.split("-");
@@ -169,19 +176,20 @@ function formatear(t) {
 }
 
 function plantillaCarta(c) {
+  const cat = CATEGORIAS[claveCategoria(c)];
   const fecha = c.fecha_mostrar || formatoFecha(c.fecha);
   const despedida = c.despedida ? "<br>" + formatear(c.despedida) : "";
   return (
     `<!doctype html><html lang="es"><head><meta charset="UTF-8">` +
-    `<title>${esc(TITULO)}</title>` +
+    `<title>${esc(cat.titulo)}</title>` +
     `<link rel="preconnect" href="https://fonts.googleapis.com">` +
     `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>` +
     `<link rel="stylesheet" href="${FUENTE_CARTA}">` +
     `<style>${CSS_CARTA}</style></head><body>` +
-    `<h1>${esc(TITULO)}</h1>` +
+    `<h1>${esc(cat.titulo)}</h1>` +
     `<h6>${esc(fecha)}</h6>` +
     `<p class="Text">${formatear(c.texto)}${despedida}</p>` +
-    `<p class="watari">${esc(FIRMA)}</p>` +
+    `<p class="watari">${esc(cat.firma)}</p>` +
     `<br><br><br><br><br><br></body></html>`
   );
 }
@@ -246,17 +254,27 @@ function renderMenu() {
   const vistas = leidas();
   const ultima = cartas[cartas.length - 1];
 
-  cartas.forEach((c) => {
-    const a = document.createElement("a");
-    a.className = "menu-item";
-    a.href = `#carta-${c.id}`;
-    a.dataset.key = `carta-${c.id}`;
-    // el ícono de "sin leer" lo lleva la última carta hasta que se abre
-    const icono =
-      c === ultima && !vistas.has(c.id) ? "mark_email_unread" : "mail";
-    a.innerHTML = `<span class="material-icons">${icono}</span><span class="label"></span>`;
-    a.querySelector(".label").textContent = etiquetaDe(c);
-    cont.appendChild(a);
+  Object.keys(CATEGORIAS).forEach((clave) => {
+    const grupo = cartas.filter((c) => claveCategoria(c) === clave);
+    if (!grupo.length) return; // no se muestra una categoría vacía
+
+    const titulo = document.createElement("div");
+    titulo.className = `cat-titulo cat-${clave}`;
+    titulo.textContent = CATEGORIAS[clave].nombre;
+    cont.appendChild(titulo);
+
+    grupo.forEach((c) => {
+      const a = document.createElement("a");
+      a.className = `menu-item cat-${clave}`;
+      a.href = `#carta-${c.id}`;
+      a.dataset.key = `carta-${c.id}`;
+      // el ícono de "sin leer" lo lleva la última carta hasta que se abre
+      const icono =
+        c === ultima && !vistas.has(c.id) ? "mark_email_unread" : "mail";
+      a.innerHTML = `<span class="material-icons">${icono}</span><span class="label"></span>`;
+      a.querySelector(".label").textContent = etiquetaDe(c);
+      cont.appendChild(a);
+    });
   });
   marcarActivo();
 }
@@ -296,11 +314,10 @@ async function abrirCarta(id) {
   let carta = cache.get(id);
 
   if (!carta) {
-    const { data, error } = await sb
-      .from("cartas")
-      .select("modo, fecha, html, base_url, texto, despedida, fecha_mostrar")
-      .eq("id", id)
-      .single();
+    const cols = "modo, fecha, html, base_url, texto, despedida, fecha_mostrar";
+    const pedir = (c) => sb.from("cartas").select(c).eq("id", id).single();
+    let { data, error } = await pedir(cols + ", categoria");
+    if (error) ({ data, error } = await pedir(cols));
     if (token !== peticion) return;
     if (error) {
       console.error(error);
@@ -366,11 +383,15 @@ async function cerrarSesion() {
 }
 
 async function cargarCartas() {
-  const { data, error } = await sb
-    .from("cartas")
-    .select("id, fecha, etiqueta")
-    .order("fecha", { ascending: true })
-    .order("id", { ascending: true });
+  const pedir = (cols) =>
+    sb
+      .from("cartas")
+      .select(cols)
+      .order("fecha", { ascending: true })
+      .order("id", { ascending: true });
+  let { data, error } = await pedir("id, fecha, etiqueta, categoria");
+  // si todavía no se ejecutó categorias.sql, la columna no existe: se carga sin ella
+  if (error) ({ data, error } = await pedir("id, fecha, etiqueta"));
   if (error) console.error(error);
   cartas = error ? [] : data;
   renderMenu();
@@ -426,7 +447,12 @@ function renderListaAdmin() {
   [...cartas].reverse().forEach((c) => {
     const li = document.createElement("li");
     const txt = document.createElement("span");
-    txt.textContent = etiquetaDe(c);
+    txt.textContent = etiquetaDe(c) + " ";
+    const clave = claveCategoria(c);
+    const chip = document.createElement("span");
+    chip.className = `chip cat-${clave}`;
+    chip.textContent = CATEGORIAS[clave].nombre;
+    txt.appendChild(chip);
     const acciones = document.createElement("span");
     acciones.innerHTML =
       `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button> ` +
@@ -446,6 +472,7 @@ async function editar(id) {
   if (error) return msgAdmin("No se pudo cargar la carta.", true);
 
   editId = id;
+  $("a-categoria").value = claveCategoria(data);
   $("a-modo").value = data.modo === "texto" ? "texto" : "html";
   aplicarModo();
   $("a-fecha").value = data.fecha;
@@ -485,6 +512,7 @@ async function guardar(e) {
 
   const fila = {
     modo,
+    categoria: $("a-categoria").value,
     fecha: $("a-fecha").value,
     etiqueta: $("a-etiqueta").value.trim() || null,
     fecha_mostrar: esTexto ? $("a-fecha-mostrar").value.trim() || null : null,
@@ -517,9 +545,11 @@ async function guardar(e) {
   $("a-guardar").disabled = false;
 
   if (fallo)
-    return msgAdmin("No se pudo guardar (¿tienes permisos de admin?).", true);
+    return msgAdmin("No se pudo guardar (¿eres el admin? ¿ya ejecutaste categorias.sql?).", true);
 
+  const categoriaUsada = fila.categoria;
   limpiarFormulario();
+  $("a-categoria").value = categoriaUsada; // para subir varias seguidas de la misma categoría
   await cargarCartas();
   msgAdmin("Carta guardada ✓");
   route();
