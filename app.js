@@ -5,6 +5,9 @@ const SUPABASE_URL = "https://eigjqfcskkpooswrmuqz.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_xL-WRiWj8xllbS-qzjJgZg_Cv_5OVPG";
 const ADMIN_EMAIL = "kestebanrquevedo@gmail.com";
 
+// Frase corta de la pantalla de inicio (pon la tuya)
+const FRASE_LOGIN = "Aquí guardo lo que no quiero olvidar.";
+
 // Categorías de cartas: nombre en el menú y textos fijos de la plantilla
 // (título arriba de la carta y firma abajo). Se cambian aquí.
 const CATEGORIAS = {
@@ -12,8 +15,22 @@ const CATEGORIAS = {
   el: { nombre: "Para él", titulo: "Watari R.", firma: "Zoe F. " },
 };
 
-// Diseño de las cartas en modo "solo texto" (el mismo CSS de tus cartas)
+// Diseño de las cartas en modo "solo texto": una hoja de papel sobre fondo crema
 const CSS_CARTA = `
+html, body { margin: 0; }
+body {
+  padding: 22px 14px 56px;
+  background: #f4eee3;
+}
+.hoja {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 26px 26px 18px;
+  background: #fffdf9;
+  border-radius: 10px;
+  box-shadow: 0 2px 16px rgba(120, 95, 60, 0.13);
+  animation: aparecer 0.8s ease both;
+}
 h1 {
   font-family: 'Dancing Script', cursive;
   text-align: center;
@@ -22,6 +39,7 @@ h1 {
 .Text {
   text-align: center;
   font-family: 'Dancing Script', cursive;
+  line-height: 1.5;
 }
 .watari {
   text-align: right;
@@ -36,14 +54,32 @@ img {
   display: block;
   margin: 12px auto;
 }
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hoja { animation: none; }
+}
 `;
 
-// Diseño del portafolio de Spotify (el mismo CSS de tu página original)
+// Fuente de las cartas: se descarga igual en celular y en PC
+// (la palabra "cursive" sola cambia según el sistema, por eso se veía distinta)
+const FUENTE_CARTA =
+  "https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap";
+
+// Diseño del portafolio de Spotify: tarjetas suaves sobre fondo crema
 const CSS_PORTAFOLIO = `
+html, body { margin: 0; }
+body {
+  background: #fbf6ec;
+  padding-bottom: 60px;
+}
 .contenedor {
   display: flex;
   justify-content: center;
   align-items: center;
+  margin: 4px 0 6px;
 }
 .svg-button img {
   width: 75px;
@@ -61,7 +97,7 @@ p {
   font-family: 'Courier New', Courier, monospace;
 }
 .encabezado {
-  padding: 35px 0;
+  padding: 35px 0 10px;
   text-align: center;
 }
 .banner-spotify {
@@ -71,12 +107,56 @@ p {
   display: block;
   margin: 0 auto;
 }
+.lista {
+  max-width: 640px;
+  margin: 18px auto 0;
+  padding: 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.tarjeta {
+  background: #fffdf9;
+  border: 1px solid #eadfce;
+  border-radius: 18px;
+  padding: 20px 22px 10px;
+  box-shadow: 0 2px 12px rgba(120, 95, 60, 0.08);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  animation: aparecer 0.6s ease both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+.tarjeta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(120, 95, 60, 0.14);
+}
+.titulo {
+  margin: 0 0 12px;
+  font-size: 1.05em;
+  font-weight: bold;
+}
+.desc {
+  line-height: 1.55;
+}
+.nueva {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 10px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #e9ddf7;
+  color: #5a3d86;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  font-weight: bold;
+}
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta { animation: none; transition: none; }
+}
 `;
-// Fuente de las cartas: se descarga igual en celular y en PC
-// (la palabra "cursive" sola cambia según el sistema, por eso se veía distinta)
-const FUENTE_CARTA =
-  "https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap";
-
 const LOGO_SPOTIFY =
   "https://upload.wikimedia.org/wikipedia/commons/9/99/Black_Spotify_logo_with_text.svg";
 const BOTON_SPOTIFY =
@@ -94,8 +174,8 @@ const iframe = $("viewer");
 const sidebar = $("sidebar");
 
 let sb = null;
-let cartas = []; // [{id, fecha, etiqueta}] ordenadas por fecha
-let canciones = []; // [{id, orden, titulo}] (solo para el panel)
+let cartas = []; // [{id, fecha, etiqueta, categoria}] ordenadas por fecha
+let canciones = []; // [{id, orden, titulo}] (solo para el panel), la más nueva primero
 let isAdmin = false;
 let editId = null;
 let editCancionId = null;
@@ -124,6 +204,10 @@ function formatoFecha(f) {
   return `${d}-${m}-${y}`;
 }
 
+function hoyISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 const LEIDAS_KEY = "cartas_leidas";
 function leidas() {
   try {
@@ -137,6 +221,20 @@ function marcarLeida(id) {
   s.add(id);
   try {
     localStorage.setItem(LEIDAS_KEY, JSON.stringify([...s]));
+  } catch {}
+}
+
+function leerLS(clave) {
+  try {
+    return JSON.parse(localStorage.getItem(clave) || "null");
+  } catch {
+    return null;
+  }
+}
+function escribirLS(clave, valor) {
+  try {
+    if (valor == null) localStorage.removeItem(clave);
+    else localStorage.setItem(clave, JSON.stringify(valor));
   } catch {}
 }
 
@@ -154,9 +252,20 @@ function mostrarEnVisor(html) {
   iframe.srcdoc = html;
 }
 
+function mensajeHtml(texto) {
+  return `<body style="font-family:'Courier New',monospace;color:#8a7f70;padding:24px;text-align:center">${texto}</body>`;
+}
+
 function mensajeEnVisor(texto) {
   iframe.setAttribute("sandbox", "");
-  iframe.srcdoc = `<body style="font-family:'Courier New',monospace;color:#555;padding:24px">${texto}</body>`;
+  iframe.srcdoc = mensajeHtml(texto);
+}
+
+// abre / cierra el menú lateral (y el fondo tenue)
+function alternarMenu(forzar) {
+  const abrir = forzar === undefined ? !sidebar.classList.contains("open") : forzar;
+  sidebar.classList.toggle("open", abrir);
+  $("backdrop").classList.toggle("visible", abrir);
 }
 
 /* ---------- plantilla de carta (modo "solo texto") ---------- */
@@ -185,12 +294,12 @@ function plantillaCarta(c) {
     `<link rel="preconnect" href="https://fonts.googleapis.com">` +
     `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>` +
     `<link rel="stylesheet" href="${FUENTE_CARTA}">` +
-    `<style>${CSS_CARTA}</style></head><body>` +
+    `<style>${CSS_CARTA}</style></head><body><div class="hoja">` +
     `<h1>${esc(cat.titulo)}</h1>` +
     `<h6>${esc(fecha)}</h6>` +
     `<p class="Text">${formatear(c.texto)}${despedida}</p>` +
     `<p class="watari">${esc(cat.firma)}</p>` +
-    `<br><br><br><br><br><br></body></html>`
+    `</div></body></html>`
   );
 }
 
@@ -227,22 +336,27 @@ function urlSegura(u) {
   return /^https?:\/\//i.test((u || "").trim()) ? esc(u.trim()) : "#";
 }
 
+// la lista llega con la canción más nueva primero
 function htmlPortafolio(lista) {
-  const separador = "<br><br><br><br>";
-  const items = lista
+  const tarjetas = lista
     .map(
-      (c) =>
-        `<p>${formatoTitulo(c.titulo)}</p>` +
+      (c, i) =>
+        `<article class="tarjeta" style="--i:${Math.min(i, 8)}">` +
+        (i === 0 && lista.length > 1 ? `<span class="nueva">Nueva</span>` : "") +
+        `<p class="titulo">${formatoTitulo(c.titulo)}</p>` +
         `<div class="contenedor"><a href="${urlSegura(c.url)}" class="svg-button" target="_blank" rel="noopener">` +
         `<img src="${BOTON_SPOTIFY}" alt="Botón SVG" /></a></div>` +
-        `<p>${formatoDescripcion(c.descripcion)}</p>`,
+        (c.descripcion && c.descripcion.trim()
+          ? `<p class="desc">${formatoDescripcion(c.descripcion)}</p>`
+          : "") +
+        `</article>`,
     )
-    .join(separador);
+    .join("");
   return (
     `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Spotify</title>` +
     `<style>${CSS_PORTAFOLIO}</style></head><body>` +
     `<header class="encabezado"><img src="${LOGO_SPOTIFY}" alt="Logo de Spotify" class="banner-spotify"></header>` +
-    `<br><br><br>${items}${"<br>".repeat(10)}</body></html>`
+    `<div class="lista">${tarjetas}</div></body></html>`
   );
 }
 
@@ -268,10 +382,11 @@ function renderMenu() {
       a.className = `menu-item cat-${clave}`;
       a.href = `#carta-${c.id}`;
       a.dataset.key = `carta-${c.id}`;
-      // el ícono de "sin leer" lo lleva la última carta hasta que se abre
-      const icono =
-        c === ultima && !vistas.has(c.id) ? "mark_email_unread" : "mail";
-      a.innerHTML = `<span class="material-icons">${icono}</span><span class="label"></span>`;
+      // el ícono de "sin leer" lo lleva la última carta hasta que se abre (y late despacio)
+      const nueva = c === ultima && !vistas.has(c.id);
+      a.innerHTML =
+        `<span class="material-icons${nueva ? " latido" : ""}">${nueva ? "mark_email_unread" : "mail"}</span>` +
+        `<span class="label"></span>`;
       a.querySelector(".label").textContent = etiquetaDe(c);
       cont.appendChild(a);
     });
@@ -295,8 +410,8 @@ async function abrirPortafolio() {
     const { data, error } = await sb
       .from("canciones")
       .select("titulo, url, descripcion")
-      .order("orden", { ascending: true })
-      .order("id", { ascending: true });
+      .order("orden", { ascending: false })
+      .order("id", { ascending: false });
     if (token !== peticion) return;
     if (error) {
       console.error(error);
@@ -356,7 +471,7 @@ function mostrarLogin(mensaje = "") {
   portafolioHtml = null;
   iframe.removeAttribute("srcdoc");
   iframe.src = "about:blank";
-  sidebar.classList.remove("open");
+  alternarMenu(false);
   $("admin").classList.add("hidden");
   document.body.classList.add("bloqueado");
   $("login").classList.remove("hidden");
@@ -404,9 +519,10 @@ function mostrarTab(nombre) {
   const cartasTab = nombre === "cartas";
   $("sec-cartas").classList.toggle("hidden", !cartasTab);
   $("sec-canciones").classList.toggle("hidden", cartasTab);
-  $("tab-cartas").classList.toggle("secundario", !cartasTab);
-  $("tab-canciones").classList.toggle("secundario", cartasTab);
+  $("tab-cartas").classList.toggle("activa", cartasTab);
+  $("tab-canciones").classList.toggle("activa", !cartasTab);
   if (!cartasTab) cargarCancionesAdmin();
+  actualizarPreview();
 }
 
 function abrirAdmin() {
@@ -416,7 +532,133 @@ function abrirAdmin() {
   msgCancion("");
   renderListaAdmin();
   mostrarTab("cartas");
+  restaurarBorradores();
   $("admin").classList.remove("hidden");
+  actualizarPreview();
+}
+
+/* ---------- panel: vista previa ---------- */
+
+let timerPreview = null;
+function programarPreview() {
+  clearTimeout(timerPreview);
+  timerPreview = setTimeout(actualizarPreview, 250);
+}
+
+function htmlPreviewCarta() {
+  const d = camposCarta();
+  if (d.modo === "html") {
+    return d.html.trim()
+      ? prepararHtml({ html: d.html, base_url: d.base.trim() || null })
+      : mensajeHtml("Pega o sube el código de la carta para ver cómo queda.");
+  }
+  if (!d.texto.trim())
+    return mensajeHtml("Escribe el texto de la carta para ver cómo queda.");
+  return plantillaCarta({
+    categoria: d.categoria,
+    fecha: d.fecha || hoyISO(),
+    fecha_mostrar: d.fecha_mostrar.trim() || null,
+    texto: d.texto.trim(),
+    despedida: d.despedida.trim() || null,
+  });
+}
+
+function htmlPreviewCancion() {
+  const d = camposCancion();
+  if (!d.titulo.trim() && !d.descripcion.trim())
+    return mensajeHtml("Escribe el título y la descripción para ver cómo queda.");
+  return htmlPortafolio([
+    {
+      titulo: d.titulo.trim() || "Título de la canción",
+      url: d.url,
+      descripcion: d.descripcion,
+    },
+  ]);
+}
+
+function actualizarPreview() {
+  if ($("prev-carta-det").open && !$("sec-cartas").classList.contains("hidden"))
+    $("prev-carta").srcdoc = htmlPreviewCarta();
+  if ($("prev-cancion-det").open && !$("sec-canciones").classList.contains("hidden"))
+    $("prev-cancion").srcdoc = htmlPreviewCancion();
+}
+
+/* ---------- panel: borrador automático ---------- */
+
+const BORRADOR_CARTA = "borrador_carta";
+const BORRADOR_CANCION = "borrador_cancion";
+
+function camposCarta() {
+  return {
+    categoria: $("a-categoria").value,
+    modo: $("a-modo").value,
+    fecha: $("a-fecha").value,
+    etiqueta: $("a-etiqueta").value,
+    fecha_mostrar: $("a-fecha-mostrar").value,
+    texto: $("a-texto").value,
+    despedida: $("a-despedida").value,
+    base: $("a-base").value,
+    html: $("a-html").value,
+  };
+}
+
+function camposCancion() {
+  return {
+    titulo: $("c-titulo").value,
+    url: $("c-url").value,
+    descripcion: $("c-desc").value,
+  };
+}
+
+function aplicarCamposCarta(d) {
+  $("a-categoria").value = CATEGORIAS[d.categoria] ? d.categoria : "ella";
+  $("a-modo").value = d.modo === "html" ? "html" : "texto";
+  aplicarModo();
+  $("a-fecha").value = d.fecha || "";
+  $("a-etiqueta").value = d.etiqueta || "";
+  $("a-fecha-mostrar").value = d.fecha_mostrar || "";
+  $("a-texto").value = d.texto || "";
+  $("a-despedida").value = d.despedida || "";
+  $("a-base").value = d.base || "";
+  $("a-html").value = d.html || "";
+}
+
+function aplicarCamposCancion(d) {
+  $("c-titulo").value = d.titulo || "";
+  $("c-url").value = d.url || "";
+  $("c-desc").value = d.descripcion || "";
+  reiniciarHistorial();
+}
+
+let timerBorrador = null;
+function guardarBorrador() {
+  clearTimeout(timerBorrador);
+  timerBorrador = setTimeout(() => {
+    if (!editId) {
+      const d = camposCarta();
+      const hay = d.texto.trim() || d.despedida.trim() || d.html.trim() ||
+        d.etiqueta.trim() || d.fecha_mostrar.trim();
+      escribirLS(BORRADOR_CARTA, hay ? d : null);
+    }
+    if (!editCancionId) {
+      const d = camposCancion();
+      const hay = d.titulo.trim() || d.url.trim() || d.descripcion.trim();
+      escribirLS(BORRADOR_CANCION, hay ? d : null);
+    }
+  }, 500);
+}
+
+function restaurarBorradores() {
+  const bc = leerLS(BORRADOR_CARTA);
+  if (bc) {
+    aplicarCamposCarta(bc);
+    msgAdmin("Recuperé tu borrador. Pulsa Limpiar si no lo quieres.");
+  }
+  const bs = leerLS(BORRADOR_CANCION);
+  if (bs) {
+    aplicarCamposCancion(bs);
+    msgCancion("Recuperé tu borrador. Pulsa Limpiar si no lo quieres.");
+  }
 }
 
 /* ---------- panel: cartas ---------- */
@@ -447,6 +689,7 @@ function renderListaAdmin() {
   [...cartas].reverse().forEach((c) => {
     const li = document.createElement("li");
     const txt = document.createElement("span");
+    txt.className = "texto";
     txt.textContent = etiquetaDe(c) + " ";
     const clave = claveCategoria(c);
     const chip = document.createElement("span");
@@ -454,8 +697,9 @@ function renderListaAdmin() {
     chip.textContent = CATEGORIAS[clave].nombre;
     txt.appendChild(chip);
     const acciones = document.createElement("span");
+    acciones.className = "acciones";
     acciones.innerHTML =
-      `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button> ` +
+      `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button>` +
       `<button type="button" class="btn mini secundario" data-accion="borrar" data-id="${c.id}">Borrar</button>`;
     li.append(txt, acciones);
     ul.appendChild(li);
@@ -484,6 +728,7 @@ async function editar(id) {
   $("a-html").value = data.html || "";
   $("a-guardar").textContent = "Guardar cambios";
   msgAdmin("Editando carta. Cambia lo que necesites y guarda.");
+  actualizarPreview();
   $("admin").scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -509,6 +754,7 @@ async function guardar(e) {
   e.preventDefault();
   const modo = $("a-modo").value;
   const esTexto = modo === "texto";
+  const eraNueva = !editId;
 
   const fila = {
     modo,
@@ -547,11 +793,13 @@ async function guardar(e) {
   if (fallo)
     return msgAdmin("No se pudo guardar (¿eres el admin? ¿ya ejecutaste categorias.sql?).", true);
 
+  if (eraNueva) escribirLS(BORRADOR_CARTA, null);
   const categoriaUsada = fila.categoria;
   limpiarFormulario();
   $("a-categoria").value = categoriaUsada; // para subir varias seguidas de la misma categoría
   await cargarCartas();
   msgAdmin("Carta guardada ✓");
+  actualizarPreview();
   route();
 }
 
@@ -575,12 +823,16 @@ function refrescarPortafolio() {
   if (claveActual() === "portafolio") route();
 }
 
+function tituloEnUnaLinea(t) {
+  return (t || "").replace(/\s*\n\s*/g, " ");
+}
+
 async function cargarCancionesAdmin() {
   const { data, error } = await sb
     .from("canciones")
     .select("id, orden, titulo")
-    .order("orden", { ascending: true })
-    .order("id", { ascending: true });
+    .order("orden", { ascending: false })
+    .order("id", { ascending: false });
   if (error) {
     console.error(error);
     msgCancion("No se pudieron cargar las canciones.", true);
@@ -592,17 +844,23 @@ async function cargarCancionesAdmin() {
 function renderListaCanciones() {
   const ul = $("canciones-lista");
   ul.innerHTML = "";
-  canciones.forEach((c, i) => {
+  canciones.forEach((c) => {
     const li = document.createElement("li");
+    li.dataset.id = c.id;
+    const asa = document.createElement("span");
+    asa.className = "asa";
+    asa.title = "Arrastra para cambiar el orden";
+    asa.setAttribute("aria-label", "Arrastrar para cambiar el orden");
+    asa.textContent = "⋮⋮";
     const txt = document.createElement("span");
-    txt.textContent = `${i + 1}. ${(c.titulo || "").replace(/\s*\n\s*/g, " ")}`;
+    txt.className = "texto";
+    txt.textContent = tituloEnUnaLinea(c.titulo);
     const acciones = document.createElement("span");
+    acciones.className = "acciones";
     acciones.innerHTML =
-      `<button type="button" class="btn mini secundario" data-accion="subir" data-id="${c.id}">↑</button> ` +
-      `<button type="button" class="btn mini secundario" data-accion="bajar" data-id="${c.id}">↓</button> ` +
-      `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button> ` +
+      `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button>` +
       `<button type="button" class="btn mini secundario" data-accion="borrar" data-id="${c.id}">Borrar</button>`;
-    li.append(txt, acciones);
+    li.append(asa, txt, acciones);
     ul.appendChild(li);
   });
 }
@@ -623,12 +881,13 @@ async function editarCancion(id) {
   reiniciarHistorial();
   $("c-guardar").textContent = "Guardar cambios";
   msgCancion("Editando canción. Cambia lo que necesites y guarda.");
+  actualizarPreview();
   $("admin").scrollTo({ top: 0, behavior: "smooth" });
 }
 
 async function borrarCancion(id) {
   const c = canciones.find((x) => x.id === id);
-  const nombre = c ? (c.titulo || "").replace(/\s*\n\s*/g, " ") : "";
+  const nombre = c ? tituloEnUnaLinea(c.titulo) : "";
   if (!confirm(`¿Borrar la canción "${nombre}"? No se puede deshacer.`)) return;
   const { data, error } = await sb
     .from("canciones")
@@ -643,40 +902,30 @@ async function borrarCancion(id) {
   refrescarPortafolio();
 }
 
-async function moverCancion(id, direccion) {
-  const i = canciones.findIndex((c) => c.id === id);
-  const j = i + direccion;
-  if (i < 0 || j < 0 || j >= canciones.length) return;
-  const a = canciones[i];
-  const b = canciones[j];
+// guarda el orden que quedó en pantalla (arriba = más reciente = número más alto)
+async function guardarOrden(ids) {
+  const actuales = new Map(canciones.map((c) => [c.id, c.orden]));
+  const cambios = ids
+    .map((id, k) => ({ id, orden: ids.length - k }))
+    .filter((x) => actuales.get(x.id) !== x.orden);
+  if (!cambios.length) return;
 
-  // si por algún motivo tienen el mismo orden, se renumera toda la lista
-  if (a.orden === b.orden) {
-    const nuevo = canciones.map((c, k) => ({ id: c.id, orden: k + 1 }));
-    [nuevo[i].orden, nuevo[j].orden] = [nuevo[j].orden, nuevo[i].orden];
-    for (const n of nuevo) {
-      await sb.from("canciones").update({ orden: n.orden }).eq("id", n.id);
-    }
-  } else {
-    const r1 = await sb
-      .from("canciones")
-      .update({ orden: b.orden })
-      .eq("id", a.id)
-      .select("id");
-    const r2 = await sb
-      .from("canciones")
-      .update({ orden: a.orden })
-      .eq("id", b.id)
-      .select("id");
-    if (r1.error || r2.error || !r1.data?.length || !r2.data?.length)
-      return msgCancion("No se pudo cambiar el orden.", true);
-  }
+  msgCancion("Guardando el orden…");
+  const resultados = await Promise.all(
+    cambios.map((x) =>
+      sb.from("canciones").update({ orden: x.orden }).eq("id", x.id).select("id"),
+    ),
+  );
+  const fallo = resultados.some((r) => r.error || !r.data || !r.data.length);
   await cargarCancionesAdmin();
+  if (fallo) return msgCancion("No se pudo guardar el orden (¿eres el admin?).", true);
+  msgCancion("Orden guardado ✓");
   refrescarPortafolio();
 }
 
 async function guardarCancion(e) {
   e.preventDefault();
+  const eraNueva = !editCancionId;
   const fila = {
     titulo: $("c-titulo").value.trim(),
     url: $("c-url").value.trim(),
@@ -697,6 +946,7 @@ async function guardarCancion(e) {
       .select("id");
     fallo = !!error || !data || !data.length;
   } else {
+    // número más alto = más reciente = arriba del portafolio
     fila.orden = canciones.reduce((m, c) => Math.max(m, c.orden || 0), 0) + 1;
     const { error } = await sb.from("canciones").insert(fila);
     fallo = !!error;
@@ -706,9 +956,11 @@ async function guardarCancion(e) {
   if (fallo)
     return msgCancion("No se pudo guardar (¿tienes permisos de admin?).", true);
 
+  if (eraNueva) escribirLS(BORRADOR_CANCION, null);
   limpiarCancion();
   await cargarCancionesAdmin();
   msgCancion("Canción guardada ✓");
+  actualizarPreview();
   refrescarPortafolio();
 }
 
@@ -729,6 +981,10 @@ function guardarEstado() {
   if (historial.length > 200) historial.shift();
 }
 
+function avisarCambioDescripcion() {
+  $("c-desc").dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 function deshacerDescripcion() {
   const t = $("c-desc");
   clearTimeout(timerHistorial);
@@ -742,6 +998,7 @@ function deshacerDescripcion() {
   }
   t.value = historial[historial.length - 1];
   t.focus();
+  avisarCambioDescripcion();
   msgCancion("Deshecho ✓");
 }
 
@@ -758,20 +1015,85 @@ function envolverSeleccion(marca) {
   guardarEstado();
   t.focus();
   t.setSelectionRange(s + marca.length, e + marca.length);
+  avisarCambioDescripcion();
   msgCancion("");
+}
+
+/* --- arrastrar canciones para cambiar el orden (mouse y dedo) --- */
+let arrastre = null;
+let rafArrastre = null;
+
+function reubicarArrastre() {
+  if (!arrastre) return;
+  const { li, ul, y } = arrastre;
+  const hermanos = [...ul.children].filter((x) => x !== li);
+  let destino = null;
+  for (const h of hermanos) {
+    const r = h.getBoundingClientRect();
+    if (y < r.top + r.height / 2) {
+      destino = h;
+      break;
+    }
+  }
+  if (destino) {
+    if (li.nextElementSibling !== destino) ul.insertBefore(li, destino);
+  } else if (ul.lastElementChild !== li) {
+    ul.appendChild(li);
+  }
+}
+
+function bucleArrastre() {
+  if (!arrastre) return;
+  const margen = 70;
+  let v = 0;
+  if (arrastre.y < margen) v = -10;
+  else if (arrastre.y > window.innerHeight - margen) v = 10;
+  if (v) {
+    $("admin").scrollTop += v;
+    reubicarArrastre();
+  }
+  rafArrastre = requestAnimationFrame(bucleArrastre);
+}
+
+function iniciarArrastre(e) {
+  const asa = e.target.closest(".asa");
+  if (!asa) return;
+  e.preventDefault();
+  const li = asa.closest("li");
+  try {
+    asa.setPointerCapture(e.pointerId);
+  } catch {}
+  li.classList.add("arrastrando");
+  arrastre = { li, ul: $("canciones-lista"), pointerId: e.pointerId, y: e.clientY };
+  rafArrastre = requestAnimationFrame(bucleArrastre);
+}
+
+function moverArrastre(e) {
+  if (!arrastre || e.pointerId !== arrastre.pointerId) return;
+  arrastre.y = e.clientY;
+  reubicarArrastre();
+}
+
+async function terminarArrastre(e) {
+  if (!arrastre || e.pointerId !== arrastre.pointerId) return;
+  const { li, ul } = arrastre;
+  arrastre = null;
+  cancelAnimationFrame(rafArrastre);
+  li.classList.remove("arrastrando");
+  const ids = [...ul.children].map((x) => Number(x.dataset.id));
+  await guardarOrden(ids);
 }
 
 /* ---------- eventos ---------- */
 
 function conectarEventos() {
-  $("menu-toggle").addEventListener("click", () =>
-    sidebar.classList.toggle("open"),
-  );
+  $("menu-toggle").addEventListener("click", () => alternarMenu());
+  $("backdrop").addEventListener("click", () => alternarMenu(false));
 
   sidebar.addEventListener("click", (e) => {
     const item = e.target.closest(".menu-item");
     if (!item) return;
-    sidebar.classList.remove("open");
+    alternarMenu(false);
     if (item.dataset.accion === "admin") abrirAdmin();
     if (item.dataset.accion === "salir") cerrarSesion();
   });
@@ -780,7 +1102,7 @@ function conectarEventos() {
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    sidebar.classList.remove("open");
+    alternarMenu(false);
     $("admin").classList.add("hidden");
   });
 
@@ -806,16 +1128,32 @@ function conectarEventos() {
     $("admin").classList.add("hidden"),
   );
 
+  // vista previa y borrador: se actualizan al escribir en cualquiera de los dos formularios
+  ["admin-form", "cancion-form"].forEach((id) => {
+    const alCambiar = () => {
+      programarPreview();
+      guardarBorrador();
+    };
+    $(id).addEventListener("input", alCambiar);
+    $(id).addEventListener("change", alCambiar);
+  });
+  $("prev-carta-det").addEventListener("toggle", actualizarPreview);
+  $("prev-cancion-det").addEventListener("toggle", actualizarPreview);
+
   // cartas
   $("a-modo").addEventListener("change", aplicarModo);
   $("admin-form").addEventListener("submit", guardar);
   $("a-limpiar").addEventListener("click", () => {
     limpiarFormulario();
+    escribirLS(BORRADOR_CARTA, null);
     msgAdmin("");
+    actualizarPreview();
   });
   $("a-archivo").addEventListener("change", async (e) => {
     const f = e.target.files[0];
-    if (f) $("a-html").value = await f.text();
+    if (!f) return;
+    $("a-html").value = await f.text();
+    $("a-html").dispatchEvent(new Event("input", { bubbles: true }));
   });
   $("admin-lista").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-accion]");
@@ -829,7 +1167,9 @@ function conectarEventos() {
   $("cancion-form").addEventListener("submit", guardarCancion);
   $("c-limpiar").addEventListener("click", () => {
     limpiarCancion();
+    escribirLS(BORRADOR_CANCION, null);
     msgCancion("");
+    actualizarPreview();
   });
   $("c-negrilla").addEventListener("click", () => envolverSeleccion("**"));
   $("c-subrayado").addEventListener("click", () => envolverSeleccion("__"));
@@ -845,14 +1185,17 @@ function conectarEventos() {
     const id = Number(btn.dataset.id);
     if (btn.dataset.accion === "editar") editarCancion(id);
     if (btn.dataset.accion === "borrar") borrarCancion(id);
-    if (btn.dataset.accion === "subir") moverCancion(id, -1);
-    if (btn.dataset.accion === "bajar") moverCancion(id, 1);
   });
+  $("canciones-lista").addEventListener("pointerdown", iniciarArrastre);
+  document.addEventListener("pointermove", moverArrastre);
+  document.addEventListener("pointerup", terminarArrastre);
+  document.addEventListener("pointercancel", terminarArrastre);
 }
 
 /* ---------- arranque ---------- */
 
 async function iniciar() {
+  $("frase-login").textContent = FRASE_LOGIN;
   conectarEventos();
 
   if (!window.supabase) {
