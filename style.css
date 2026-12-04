@@ -98,13 +98,13 @@ iframe {
   background: #ffffff;
 }
 
-/* —— activo (color morado) ——————————— */
+/* —— activo (gris neutro; las categorías usan su propio color pastel) —— */
 .menu-item.active {
-  color: #800080;
-  background-color: #f3e9f9;
+  color: #111111;
+  background-color: #ececec;
 }
 .menu-item.active .material-icons {
-  color: #800080;
+  color: #111111;
 }
 
 
@@ -264,4 +264,60 @@ button.menu-item {
   padding: 10px 0;
   border-bottom: 1px solid #eeeeee;
   font-size: 14px;
+}
+
+
+/* ===================================================
+   Categorías de cartas: "Para ella" (morado) / "Para él" (azul)
+   =================================================== */
+.cat-titulo,
+.chip {
+  display: inline-block;
+  border-radius: 999px;
+  font-family: 'Courier New', Courier, monospace;
+  font-weight: bold;
+}
+.cat-titulo {
+  align-self: flex-start;
+  margin: 14px 24px 4px;
+  padding: 3px 12px;
+  font-size: 13px;
+}
+.chip {
+  margin-left: 6px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+.cat-titulo.cat-ella,
+.chip.cat-ella {
+  background: #e9ddf7;
+  color: #5a3d86;
+}
+.cat-titulo.cat-el,
+.chip.cat-el {
+  background: #dcebfa;
+  color: #35618f;
+}
+
+.menu-item.cat-ella:hover {
+  background: #f5effc;
+}
+.menu-item.cat-el:hover {
+  background: #eef5fc;
+}
+.menu-item.cat-ella.active {
+  background: #e9ddf7;
+  color: #4a2f72;
+  box-shadow: inset 3px 0 0 #b39ddb;
+}
+.menu-item.cat-el.active {
+  background: #dcebfa;
+  color: #2b4f78;
+  box-shadow: inset 3px 0 0 #90b8e3;
+}
+.menu-item.cat-ella.active .material-icons {
+  color: #4a2f72;
+}
+.menu-item.cat-el.active .material-icons {
+  color: #2b4f78;
 }
