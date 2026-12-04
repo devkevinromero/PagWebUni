@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#fffcf6" />
     <link
       rel="icon"
       href="https://open.spotifycdn.com/cdn/images/favicon32.b64ecc03.png"
@@ -14,13 +15,18 @@
       href="https://fonts.googleapis.com/css2?family=Material+Icons"
       rel="stylesheet"
     />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="bloqueado">
     <!-- INICIO DE SESIÓN -->
     <div id="login" class="overlay hidden">
-      <form id="login-form" class="card">
-        <h2>&lt;3</h2>
+      <form id="login-form" class="card login">
+        <div class="corazon" aria-hidden="true">♡</div>
+        <p class="frase" id="frase-login"></p>
         <input
           type="email"
           id="email"
@@ -49,6 +55,9 @@
       <span class="material-icons">menu</span>
     </button>
 
+    <!-- FONDO TENUE (toca fuera del menú para cerrarlo) -->
+    <div id="backdrop" class="backdrop"></div>
+
     <!-- MENÚ LATERAL (drawer) -->
     <aside id="sidebar" class="sidebar">
       <nav>
@@ -58,13 +67,13 @@
           <span class="label">Portafolio Spotify</span>
         </a>
 
-        <hr />
+        <div class="separador" aria-hidden="true">· · ♡ · ·</div>
 
         <!-- CARTAS (se generan solas desde la base de datos) -->
         <div class="section-title">Cartas</div>
         <div id="lista-cartas"></div>
 
-        <hr />
+        <div class="separador" aria-hidden="true">· · ♡ · ·</div>
 
         <button type="button" class="menu-item solo-admin hidden" data-accion="admin">
           <span class="material-icons">edit_note</span>
@@ -96,14 +105,14 @@
       <div class="card ancho">
         <h2>Administrar</h2>
 
-        <div class="fila">
-          <button type="button" class="btn" id="tab-cartas">Cartas</button>
-          <button type="button" class="btn secundario" id="tab-canciones">Canciones</button>
-          <button type="button" class="btn secundario" id="a-cerrar">Cerrar</button>
+        <div class="fila tabs">
+          <button type="button" class="pill activa" id="tab-cartas">Cartas</button>
+          <button type="button" class="pill" id="tab-canciones">Canciones</button>
+          <button type="button" class="pill suave" id="a-cerrar">Cerrar</button>
         </div>
 
         <!-- ========== CARTAS ========== -->
-        <section id="sec-cartas" class="grupo">
+        <section id="sec-cartas" class="panel">
           <form id="admin-form">
             <label>
               Para quién
@@ -174,6 +183,11 @@
               </label>
             </div>
 
+            <details class="vista" id="prev-carta-det">
+              <summary>Vista previa</summary>
+              <iframe id="prev-carta" title="Vista previa de la carta" sandbox=""></iframe>
+            </details>
+
             <div class="fila">
               <button type="submit" class="btn" id="a-guardar">Guardar carta</button>
               <button type="button" class="btn secundario" id="a-limpiar">Limpiar</button>
@@ -185,7 +199,7 @@
         </section>
 
         <!-- ========== CANCIONES ========== -->
-        <section id="sec-canciones" class="grupo hidden">
+        <section id="sec-canciones" class="panel hidden">
           <form id="cancion-form">
             <label>
               Título (Enter = salto de línea)
@@ -210,6 +224,11 @@
               salto de línea.
             </p>
 
+            <details class="vista" id="prev-cancion-det">
+              <summary>Vista previa</summary>
+              <iframe id="prev-cancion" title="Vista previa de la canción" sandbox=""></iframe>
+            </details>
+
             <div class="fila">
               <button type="submit" class="btn" id="c-guardar">Guardar canción</button>
               <button type="button" class="btn secundario" id="c-limpiar">Limpiar</button>
@@ -217,6 +236,10 @@
             <p id="cancion-msg" class="error"></p>
           </form>
 
+          <p class="ayuda">
+            Orden del portafolio: la de arriba es la que se ve primero.
+            Arrastra con ⋮⋮ para cambiarla.
+          </p>
           <ul id="canciones-lista" class="lista-admin"></ul>
         </section>
       </div>
