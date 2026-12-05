@@ -504,3 +504,95 @@ button.menu-item {
     transition: none !important;
   }
 }
+
+
+/* ===================================================
+   Animaciones suaves
+   =================================================== */
+@keyframes fundir {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes subir {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sacudir {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+
+/* pantallas completas (inicio de sesión y administración) */
+.overlay {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.overlay.visible {
+  opacity: 1;
+}
+.overlay .card {
+  opacity: 0;
+  transform: translateY(18px) scale(0.985);
+  transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.overlay.visible .card {
+  opacity: 1;
+  transform: none;
+}
+.card.sacudir {
+  animation: sacudir 0.45s ease;
+}
+
+/* al entrar, el sitio aparece con suavidad */
+body:not(.bloqueado) .main-content {
+  animation: fundir 0.7s ease both;
+}
+body:not(.bloqueado) .menu-toggle {
+  animation: subir 0.6s ease 0.1s both;
+}
+
+/* el visor se funde al cambiar de página */
+iframe#viewer {
+  transition: opacity 0.22s ease;
+}
+iframe#viewer.cargando {
+  opacity: 0;
+}
+
+/* dentro del panel de administración */
+.panel {
+  animation: subir 0.4s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.grupo {
+  animation: subir 0.35s ease both;
+}
+#admin-lista li {
+  animation: subir 0.4s ease both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+.vista[open] iframe {
+  animation: fundir 0.4s ease both;
+}
+.pill:active,
+.btn:active {
+  transform: scale(0.97);
+}
+.btn.mini {
+  transition: transform 0.15s ease, background 0.2s;
+}
+
+/* "Nueva": el color va con la sección (morado = ella, azul = él) */
+.chip-nueva {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 1px 8px;
+}
+.menu-item.cat-ella .material-icons.latido {
+  color: #8e63c7;
+}
+.menu-item.cat-el .material-icons.latido {
+  color: #4f8fd1;
+}
