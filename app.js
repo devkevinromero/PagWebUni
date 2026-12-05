@@ -40,6 +40,9 @@ h1 {
   text-align: center;
   font-family: 'Dancing Script', cursive;
   line-height: 1.5;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .watari {
   text-align: right;
@@ -49,6 +52,24 @@ h1 {
 h6 {
   font-family: Courier New;
 }
+.enlace {
+  text-align: center;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 4px 0 14px;
+}
+.enlace a { color: #111; text-decoration-color: #111; }
+.fila-img { display: flex; justify-content: space-between; gap: 10px; margin: 16px 0; }
+.fila-img img { width: 80px; height: 80px; margin: 0; object-fit: cover; border-radius: 15px; }
+img.foto { width: 150px; height: 150px; object-fit: cover; border-radius: 20px; margin: 16px auto; }
+.analisis { font-family: 'Courier New', Courier, monospace; line-height: 1.55; }
+.poema-pagina { font-family: 'Dancing Script', cursive; line-height: 1.55; }
+.poema-pagina h4 { margin: 0 0 10px 20px; }
+.sobre { display: block; width: 90px; margin: 14px auto 0; }
+.sobre g { fill: #000; transition: fill 0.8s; }
+.sobre g:hover { fill: purple; }
+.hoja[hidden] { display: none; }
 img {
   max-width: 100%;
   display: block;
@@ -138,17 +159,58 @@ p {
   line-height: 1.55;
 }
 .nueva {
-  display: block;
-  width: fit-content;
-  margin: 0 auto 10px;
+  display: inline-block;
   padding: 2px 12px;
   border-radius: 999px;
-  background: #e9ddf7;
-  color: #5a3d86;
+  background: #eee8de;
+  color: #6b6256;
   font-family: 'Courier New', Courier, monospace;
   font-size: 12px;
   font-weight: bold;
 }
+.tarjeta.cat-ella { border-left: 4px solid #b39ddb; }
+.tarjeta.cat-el { border-left: 4px solid #90b8e3; }
+.etiquetas {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.chip {
+  display: inline-block;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  font-weight: bold;
+}
+.chip.cat-ella { background: #e9ddf7; color: #5a3d86; }
+.chip.cat-el { background: #dcebfa; color: #35618f; }
+.nueva { margin: 0 0 0 auto; }
+.filtros {
+  max-width: 640px;
+  margin: 14px auto 0;
+  padding: 0 14px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filtro {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #eadfce;
+  background: #fffdf9;
+  color: #6b6256;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+.filtro.activa { background: #eee8de; color: #111; font-weight: bold; }
+.filtro.activa.cat-ella { background: #e9ddf7; border-color: #d6c4ee; color: #4a2f72; }
+.filtro.activa.cat-el { background: #dcebfa; border-color: #b9d3ee; color: #2b4f78; }
+.tarjeta[hidden] { display: none; }
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -246,10 +308,43 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
+let timerVisor = null;
+let timerFallo = null;
+function ponerEnVisor(html, sandbox, allow) {
+  iframe.setAttribute("sandbox", sandbox);
+  if (allow) iframe.setAttribute("allow", allow);
+  else iframe.removeAttribute("allow");
+  iframe.classList.add("cargando"); // fundido de salida
+  clearTimeout(timerVisor);
+  clearTimeout(timerFallo);
+  timerVisor = setTimeout(() => {
+    iframe.srcdoc = html;
+  }, 180);
+  timerFallo = setTimeout(() => iframe.classList.remove("cargando"), 3000);
+}
 function mostrarEnVisor(html) {
-  iframe.setAttribute("sandbox", LETTER_SANDBOX);
-  iframe.setAttribute("allow", LETTER_ALLOW);
-  iframe.srcdoc = html;
+  ponerEnVisor(html, LETTER_SANDBOX, LETTER_ALLOW);
+}
+function visorListo() {
+  clearTimeout(timerFallo);
+  requestAnimationFrame(() => iframe.classList.remove("cargando"));
+}
+
+/* ---------- pantallas completas con entrada / salida suave ---------- */
+function mostrarOverlay(el) {
+  clearTimeout(el._t);
+  el.classList.remove("hidden");
+  void el.offsetWidth; // fuerza el cálculo para que la transición arranque
+  el.classList.add("visible");
+}
+function ocultarOverlay(el, inmediato = false) {
+  clearTimeout(el._t);
+  el.classList.remove("visible");
+  if (inmediato || el.classList.contains("hidden")) {
+    el.classList.add("hidden");
+    return;
+  }
+  el._t = setTimeout(() => el.classList.add("hidden"), 420);
 }
 
 function mensajeHtml(texto) {
@@ -257,8 +352,7 @@ function mensajeHtml(texto) {
 }
 
 function mensajeEnVisor(texto) {
-  iframe.setAttribute("sandbox", "");
-  iframe.srcdoc = mensajeHtml(texto);
+  ponerEnVisor(mensajeHtml(texto), "", "");
 }
 
 // abre / cierra el menú lateral (y el fondo tenue)
@@ -273,6 +367,7 @@ function alternarMenu(forzar) {
 // Escapa el texto y convierte: ![desc](url) → imagen, [texto](url) → link, Enter → <br>
 function formatear(t) {
   return esc(t || "")
+    .replace(/\*\*([\s\S]+?)\*\*/g, "<b>$1</b>")
     .replace(
       /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g,
       '<img src="$2" alt="$1">',
@@ -305,8 +400,16 @@ function plantillaCarta(c) {
 
 /* ---------- carta en modo "HTML completo" ---------- */
 
+const MARCA_ESTILO = "<!--estilo-carta-->";
 function prepararHtml({ html, base_url }) {
   html = html || "";
+  // si la carta trae el marcador, se le pone el diseño de siempre (fuente + hoja)
+  if (html.includes(MARCA_ESTILO))
+    html = html.replace(
+      MARCA_ESTILO,
+      () =>
+        `<meta charset="UTF-8"><link rel="stylesheet" href="${FUENTE_CARTA}"><style>${CSS_CARTA}</style>`,
+    );
   if (!base_url) return html;
   const base = `<base href="${base_url.replace(/"/g, "&quot;")}">`;
   return /<head[^>]*>/i.test(html)
@@ -338,25 +441,47 @@ function urlSegura(u) {
 
 // la lista llega con la canción más nueva primero
 function htmlPortafolio(lista) {
+  const hay = (k) => lista.some((c) => claveCategoria(c) === k);
+  const filtros =
+    hay("ella") && hay("el")
+      ? `<div class="filtros">` +
+        `<button type="button" class="filtro activa" data-filtro="todas">Todas</button>` +
+        Object.keys(CATEGORIAS)
+          .map(
+            (k) =>
+              `<button type="button" class="filtro cat-${k}" data-filtro="${k}">${esc(CATEGORIAS[k].nombre)}</button>`,
+          )
+          .join("") +
+        `</div>`
+      : "";
   const tarjetas = lista
-    .map(
-      (c, i) =>
-        `<article class="tarjeta" style="--i:${Math.min(i, 8)}">` +
+    .map((c, i) => {
+      const k = claveCategoria(c);
+      return (
+        `<article class="tarjeta cat-${k}" data-cat="${k}" style="--i:${Math.min(i, 8)}">` +
+        `<div class="etiquetas"><span class="chip cat-${k}">${esc(CATEGORIAS[k].nombre)}</span>` +
         (i === 0 && lista.length > 1 ? `<span class="nueva">Nueva</span>` : "") +
+        `</div>` +
         `<p class="titulo">${formatoTitulo(c.titulo)}</p>` +
         `<div class="contenedor"><a href="${urlSegura(c.url)}" class="svg-button" target="_blank" rel="noopener">` +
         `<img src="${BOTON_SPOTIFY}" alt="Botón SVG" /></a></div>` +
         (c.descripcion && c.descripcion.trim()
           ? `<p class="desc">${formatoDescripcion(c.descripcion)}</p>`
           : "") +
-        `</article>`,
-    )
+        `</article>`
+      );
+    })
     .join("");
+  const script =
+    `<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-filtro]");if(!b)return;var f=b.dataset.filtro;` +
+    `document.querySelectorAll("[data-filtro]").forEach(function(x){x.classList.toggle("activa",x===b)});` +
+    `document.querySelectorAll(".tarjeta").forEach(function(t){t.hidden=f!=="todas"&&t.dataset.cat!==f})});<\/script>`;
   return (
     `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Spotify</title>` +
     `<style>${CSS_PORTAFOLIO}</style></head><body>` +
     `<header class="encabezado"><img src="${LOGO_SPOTIFY}" alt="Logo de Spotify" class="banner-spotify"></header>` +
-    `<div class="lista">${tarjetas}</div></body></html>`
+    filtros +
+    `<div class="lista">${tarjetas}</div>${script}</body></html>`
   );
 }
 
@@ -366,7 +491,6 @@ function renderMenu() {
   const cont = $("lista-cartas");
   cont.innerHTML = "";
   const vistas = leidas();
-  const ultima = cartas[cartas.length - 1];
 
   Object.keys(CATEGORIAS).forEach((clave) => {
     const grupo = cartas.filter((c) => claveCategoria(c) === clave);
@@ -377,16 +501,18 @@ function renderMenu() {
     titulo.textContent = CATEGORIAS[clave].nombre;
     cont.appendChild(titulo);
 
+    const ultimaDelGrupo = grupo[grupo.length - 1];
     grupo.forEach((c) => {
       const a = document.createElement("a");
       a.className = `menu-item cat-${clave}`;
       a.href = `#carta-${c.id}`;
       a.dataset.key = `carta-${c.id}`;
       // el ícono de "sin leer" lo lleva la última carta hasta que se abre (y late despacio)
-      const nueva = c === ultima && !vistas.has(c.id);
+      const nueva = c === ultimaDelGrupo && !vistas.has(c.id);
       a.innerHTML =
         `<span class="material-icons${nueva ? " latido" : ""}">${nueva ? "mark_email_unread" : "mail"}</span>` +
-        `<span class="label"></span>`;
+        `<span class="label"></span>` +
+        (nueva ? `<span class="chip cat-${clave} chip-nueva">Nueva</span>` : "");
       a.querySelector(".label").textContent = etiquetaDe(c);
       cont.appendChild(a);
     });
@@ -407,11 +533,15 @@ async function abrirPortafolio() {
   const token = ++peticion;
 
   if (!portafolioHtml) {
-    const { data, error } = await sb
-      .from("canciones")
-      .select("titulo, url, descripcion")
-      .order("orden", { ascending: false })
-      .order("id", { ascending: false });
+    const pedir = (cols) =>
+      sb
+        .from("canciones")
+        .select(cols)
+        .order("orden", { ascending: false })
+        .order("id", { ascending: false });
+    let { data, error } = await pedir("titulo, url, descripcion, categoria");
+    // si todavía no se ejecutó canciones_categoria.sql, se carga sin la columna
+    if (error) ({ data, error } = await pedir("titulo, url, descripcion"));
     if (token !== peticion) return;
     if (error) {
       console.error(error);
@@ -463,19 +593,30 @@ async function route() {
 
 /* ---------- sesión ---------- */
 
+let timerBloqueo = null;
 function mostrarLogin(mensaje = "") {
   peticion++;
   cartas = [];
   canciones = [];
   cache.clear();
   portafolioHtml = null;
-  iframe.removeAttribute("srcdoc");
-  iframe.src = "about:blank";
   alternarMenu(false);
-  $("admin").classList.add("hidden");
-  document.body.classList.add("bloqueado");
-  $("login").classList.remove("hidden");
+  ocultarOverlay($("admin"));
+  const venia = !document.body.classList.contains("bloqueado");
+  clearTimeout(timerBloqueo);
   $("login-error").textContent = mensaje;
+  mostrarOverlay($("login"));
+  const bloquear = () => {
+    document.body.classList.add("bloqueado");
+    clearTimeout(timerVisor);
+    clearTimeout(timerFallo);
+    iframe.classList.remove("cargando");
+    iframe.removeAttribute("srcdoc");
+    iframe.src = "about:blank";
+  };
+  // al cerrar sesión, primero se funde la pantalla de inicio y luego se oculta el sitio
+  if (venia) timerBloqueo = setTimeout(bloquear, 450);
+  else bloquear();
 }
 
 async function entrar(session) {
@@ -485,10 +626,10 @@ async function entrar(session) {
     .querySelectorAll(".solo-admin")
     .forEach((el) => el.classList.toggle("hidden", !isAdmin));
 
-  $("login").classList.add("hidden");
-  document.body.classList.remove("bloqueado");
-
+  clearTimeout(timerBloqueo);
   await cargarCartas();
+  document.body.classList.remove("bloqueado"); // el sitio aparece detrás...
+  ocultarOverlay($("login")); // ...mientras la pantalla de inicio se desvanece
   route();
 }
 
@@ -533,7 +674,8 @@ function abrirAdmin() {
   renderListaAdmin();
   mostrarTab("cartas");
   restaurarBorradores();
-  $("admin").classList.remove("hidden");
+  $("admin").scrollTop = 0;
+  mostrarOverlay($("admin"));
   actualizarPreview();
 }
 
@@ -569,6 +711,7 @@ function htmlPreviewCancion() {
     return mensajeHtml("Escribe el título y la descripción para ver cómo queda.");
   return htmlPortafolio([
     {
+      categoria: d.categoria,
       titulo: d.titulo.trim() || "Título de la canción",
       url: d.url,
       descripcion: d.descripcion,
@@ -604,6 +747,7 @@ function camposCarta() {
 
 function camposCancion() {
   return {
+    categoria: $("c-categoria").value,
     titulo: $("c-titulo").value,
     url: $("c-url").value,
     descripcion: $("c-desc").value,
@@ -624,6 +768,7 @@ function aplicarCamposCarta(d) {
 }
 
 function aplicarCamposCancion(d) {
+  $("c-categoria").value = CATEGORIAS[d.categoria] ? d.categoria : "ella";
   $("c-titulo").value = d.titulo || "";
   $("c-url").value = d.url || "";
   $("c-desc").value = d.descripcion || "";
@@ -688,6 +833,7 @@ function renderListaAdmin() {
   ul.innerHTML = "";
   [...cartas].reverse().forEach((c) => {
     const li = document.createElement("li");
+    li.style.setProperty("--i", Math.min(ul.children.length, 10));
     const txt = document.createElement("span");
     txt.className = "texto";
     txt.textContent = etiquetaDe(c) + " ";
@@ -828,11 +974,14 @@ function tituloEnUnaLinea(t) {
 }
 
 async function cargarCancionesAdmin() {
-  const { data, error } = await sb
-    .from("canciones")
-    .select("id, orden, titulo")
-    .order("orden", { ascending: false })
-    .order("id", { ascending: false });
+  const pedir = (cols) =>
+    sb
+      .from("canciones")
+      .select(cols)
+      .order("orden", { ascending: false })
+      .order("id", { ascending: false });
+  let { data, error } = await pedir("id, orden, titulo, categoria");
+  if (error) ({ data, error } = await pedir("id, orden, titulo"));
   if (error) {
     console.error(error);
     msgCancion("No se pudieron cargar las canciones.", true);
@@ -854,7 +1003,12 @@ function renderListaCanciones() {
     asa.textContent = "⋮⋮";
     const txt = document.createElement("span");
     txt.className = "texto";
-    txt.textContent = tituloEnUnaLinea(c.titulo);
+    txt.textContent = tituloEnUnaLinea(c.titulo) + " ";
+    const k = claveCategoria(c);
+    const chip = document.createElement("span");
+    chip.className = `chip cat-${k}`;
+    chip.textContent = CATEGORIAS[k].nombre;
+    txt.appendChild(chip);
     const acciones = document.createElement("span");
     acciones.className = "acciones";
     acciones.innerHTML =
@@ -875,6 +1029,7 @@ async function editarCancion(id) {
   if (error) return msgCancion("No se pudo cargar la canción.", true);
 
   editCancionId = id;
+  $("c-categoria").value = claveCategoria(data);
   $("c-titulo").value = data.titulo || "";
   $("c-url").value = data.url || "";
   $("c-desc").value = data.descripcion || "";
@@ -927,6 +1082,7 @@ async function guardarCancion(e) {
   e.preventDefault();
   const eraNueva = !editCancionId;
   const fila = {
+    categoria: $("c-categoria").value,
     titulo: $("c-titulo").value.trim(),
     url: $("c-url").value.trim(),
     descripcion: $("c-desc").value.trim() || null,
@@ -954,10 +1110,12 @@ async function guardarCancion(e) {
   $("c-guardar").disabled = false;
 
   if (fallo)
-    return msgCancion("No se pudo guardar (¿tienes permisos de admin?).", true);
+    return msgCancion("No se pudo guardar (¿eres el admin? ¿ya ejecutaste canciones_categoria.sql?).", true);
 
   if (eraNueva) escribirLS(BORRADOR_CANCION, null);
+  const categoriaUsada = fila.categoria;
   limpiarCancion();
+  $("c-categoria").value = categoriaUsada;
   await cargarCancionesAdmin();
   msgCancion("Canción guardada ✓");
   actualizarPreview();
@@ -1103,18 +1261,25 @@ function conectarEventos() {
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     alternarMenu(false);
-    $("admin").classList.add("hidden");
+    ocultarOverlay($("admin"));
   });
 
   $("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("login-error").textContent = "";
+    const boton = $("login-form").querySelector("button[type=submit]");
+    boton.disabled = true;
     const { data, error } = await sb.auth.signInWithPassword({
       email: $("email").value.trim(),
       password: $("password").value,
     });
+    boton.disabled = false;
     if (error) {
       $("login-error").textContent = "Correo o contraseña incorrectos.";
+      const f = $("login-form");
+      f.classList.remove("sacudir");
+      void f.offsetWidth;
+      f.classList.add("sacudir");
       return;
     }
     $("password").value = "";
@@ -1124,9 +1289,8 @@ function conectarEventos() {
   // pestañas y cierre del panel
   $("tab-cartas").addEventListener("click", () => mostrarTab("cartas"));
   $("tab-canciones").addEventListener("click", () => mostrarTab("canciones"));
-  $("a-cerrar").addEventListener("click", () =>
-    $("admin").classList.add("hidden"),
-  );
+  $("a-cerrar").addEventListener("click", () => ocultarOverlay($("admin")));
+  iframe.addEventListener("load", visorListo);
 
   // vista previa y borrador: se actualizan al escribir en cualquiera de los dos formularios
   ["admin-form", "cancion-form"].forEach((id) => {
