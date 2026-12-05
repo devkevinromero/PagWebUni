@@ -637,6 +637,8 @@ async function entrar(session) {
   await cargarCartas();
   document.body.classList.remove("bloqueado"); // el sitio aparece detrás...
   ocultarOverlay($("login")); // ...mientras la pantalla de inicio se desvanece
+  // siempre se empieza en el portafolio (sin añadir un paso extra al historial)
+  history.replaceState(null, "", location.pathname + location.search + "#portafolio");
   route();
 }
 
