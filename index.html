@@ -162,7 +162,7 @@
                 />
               </label>
               <p class="ayuda">
-                Cada Enter es un salto de línea. Links: [texto](https://enlace) ·
+                Cada Enter es un salto de línea. **negrilla** · Links: [texto](https://enlace) ·
                 Imágenes: ![descripción](https://direccion-de-la-imagen)
               </p>
             </div>
@@ -201,6 +201,13 @@
         <!-- ========== CANCIONES ========== -->
         <section id="sec-canciones" class="panel hidden">
           <form id="cancion-form">
+            <label>
+              Para quién
+              <select id="c-categoria">
+                <option value="ella">Para ella</option>
+                <option value="el">Para él</option>
+              </select>
+            </label>
             <label>
               Título (Enter = salto de línea)
               <textarea id="c-titulo" rows="2" placeholder="ej. Fix you - Coldplay"></textarea>
