@@ -239,6 +239,12 @@ let sb = null;
 let cartas = []; // [{id, fecha, etiqueta, categoria}] ordenadas por fecha
 let canciones = []; // [{id, orden, titulo}] (solo para el panel), la más nueva primero
 let isAdmin = false;
+let miId = null; // id del usuario con sesión
+
+// el admin toca todo; la otra cuenta solo lo que ella misma creó
+function puedeEditar(item) {
+  return isAdmin || (!!item.creado_por && item.creado_por === miId);
+}
 let editId = null;
 let editCancionId = null;
 let peticion = 0; // evita que una página lenta pise a otra
@@ -620,6 +626,7 @@ function mostrarLogin(mensaje = "") {
 }
 
 async function entrar(session) {
+  miId = session.user.id;
   isAdmin =
     (session.user.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
   document
@@ -645,7 +652,8 @@ async function cargarCartas() {
       .select(cols)
       .order("fecha", { ascending: true })
       .order("id", { ascending: true });
-  let { data, error } = await pedir("id, fecha, etiqueta, categoria");
+  let { data, error } = await pedir("id, fecha, etiqueta, categoria, creado_por");
+  if (error) ({ data, error } = await pedir("id, fecha, etiqueta, categoria"));
   // si todavía no se ejecutó categorias.sql, la columna no existe: se carga sin ella
   if (error) ({ data, error } = await pedir("id, fecha, etiqueta"));
   if (error) console.error(error);
@@ -844,15 +852,19 @@ function renderListaAdmin() {
     txt.appendChild(chip);
     const acciones = document.createElement("span");
     acciones.className = "acciones";
-    acciones.innerHTML =
-      `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button>` +
-      `<button type="button" class="btn mini secundario" data-accion="borrar" data-id="${c.id}">Borrar</button>`;
+    acciones.innerHTML = puedeEditar(c)
+      ? `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button>` +
+        `<button type="button" class="btn mini secundario" data-accion="borrar" data-id="${c.id}">Borrar</button>`
+      : "";
     li.append(txt, acciones);
     ul.appendChild(li);
   });
 }
 
 async function editar(id) {
+  const c0 = cartas.find((x) => x.id === id);
+  if (c0 && !puedeEditar(c0))
+    return msgAdmin("Solo puedes editar las cartas que tú creaste.", true);
   msgAdmin("Cargando…");
   const { data, error } = await sb
     .from("cartas")
@@ -880,6 +892,8 @@ async function editar(id) {
 
 async function borrar(id) {
   const c = cartas.find((x) => x.id === id);
+  if (c && !puedeEditar(c))
+    return msgAdmin("Solo puedes borrar las cartas que tú creaste.", true);
   if (!confirm(`¿Borrar la carta ${c ? etiquetaDe(c) : ""}? No se puede deshacer.`))
     return;
   const { data, error } = await sb
@@ -937,7 +951,7 @@ async function guardar(e) {
   $("a-guardar").disabled = false;
 
   if (fallo)
-    return msgAdmin("No se pudo guardar (¿eres el admin? ¿ya ejecutaste categorias.sql?).", true);
+    return msgAdmin("No se pudo guardar (¿ya ejecutaste categorias.sql y cuenta_secundaria.sql?).", true);
 
   if (eraNueva) escribirLS(BORRADOR_CARTA, null);
   const categoriaUsada = fila.categoria;
@@ -980,7 +994,8 @@ async function cargarCancionesAdmin() {
       .select(cols)
       .order("orden", { ascending: false })
       .order("id", { ascending: false });
-  let { data, error } = await pedir("id, orden, titulo, categoria");
+  let { data, error } = await pedir("id, orden, titulo, categoria, creado_por");
+  if (error) ({ data, error } = await pedir("id, orden, titulo, categoria"));
   if (error) ({ data, error } = await pedir("id, orden, titulo"));
   if (error) {
     console.error(error);
@@ -1011,15 +1026,21 @@ function renderListaCanciones() {
     txt.appendChild(chip);
     const acciones = document.createElement("span");
     acciones.className = "acciones";
-    acciones.innerHTML =
-      `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button>` +
-      `<button type="button" class="btn mini secundario" data-accion="borrar" data-id="${c.id}">Borrar</button>`;
-    li.append(asa, txt, acciones);
+    acciones.innerHTML = puedeEditar(c)
+      ? `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button>` +
+        `<button type="button" class="btn mini secundario" data-accion="borrar" data-id="${c.id}">Borrar</button>`
+      : "";
+    // solo el admin reordena el portafolio (cambia el orden de todas)
+    if (isAdmin) li.append(asa, txt, acciones);
+    else li.append(txt, acciones);
     ul.appendChild(li);
   });
 }
 
 async function editarCancion(id) {
+  const c0 = canciones.find((x) => x.id === id);
+  if (c0 && !puedeEditar(c0))
+    return msgCancion("Solo puedes editar las canciones que tú creaste.", true);
   msgCancion("Cargando…");
   const { data, error } = await sb
     .from("canciones")
@@ -1042,6 +1063,8 @@ async function editarCancion(id) {
 
 async function borrarCancion(id) {
   const c = canciones.find((x) => x.id === id);
+  if (c && !puedeEditar(c))
+    return msgCancion("Solo puedes borrar las canciones que tú creaste.", true);
   const nombre = c ? tituloEnUnaLinea(c.titulo) : "";
   if (!confirm(`¿Borrar la canción "${nombre}"? No se puede deshacer.`)) return;
   const { data, error } = await sb
