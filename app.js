@@ -219,6 +219,23 @@ p {
   .tarjeta { animation: none; transition: none; }
 }
 `;
+// Diseño del contador: mismo papel crema y letra manuscrita que las cartas
+const CSS_CONTADOR = `
+html, body { margin: 0; min-height: 100%; }
+body { background: #fbf6ec; font-family: 'Courier New', Courier, monospace; color: #111; }
+.caja { max-width: 560px; margin: 0 auto; padding: 80px 18px 60px; text-align: center; animation: aparecer .8s ease both; }
+.corazon { font-size: 44px; color: #c9a7e8; animation: latir 2.4s ease-in-out infinite; }
+h1 { font-family: 'Dancing Script', cursive; color: #6b5d4d; font-size: 40px; margin: 6px 0 2px; }
+.desde { color: #8a7f70; font-size: 13px; margin: 0 0 26px; }
+.rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.u { background: #fffdf9; border: 1px solid #eadfce; border-radius: 16px; padding: 16px 6px; box-shadow: 0 2px 12px rgba(120,95,60,.08); }
+.u b { display: block; font-size: 30px; font-variant-numeric: tabular-nums; color: #5a3d86; }
+.u span { font-size: 12px; color: #6b6256; }
+.total { margin-top: 22px; color: #6b6256; font-size: 14px; }
+@keyframes aparecer { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes latir { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+`;
 const LOGO_SPOTIFY =
   "https://upload.wikimedia.org/wikipedia/commons/9/99/Black_Spotify_logo_with_text.svg";
 const BOTON_SPOTIFY =
@@ -427,6 +444,55 @@ function htmlDeCarta(c) {
   return c.modo === "texto" ? plantillaCarta(c) : prepararHtml(c);
 }
 
+/* ---------- contador "Nuestro tiempo" ---------- */
+
+// Inicio de la cuenta: 14-feb-2024, 10:24 p. m. hora de Colombia (UTC-5, sin horario de verano)
+const INICIO_CONTADOR = "2024-02-14T22:24:00-05:00";
+let desfaseReloj = 0; // diferencia entre el reloj del servidor y el del dispositivo (ms)
+
+// Se compara el reloj del dispositivo con el del servidor de la página (cabecera "Date"),
+// así el contador es correcto aunque el celular tenga la hora mal puesta.
+async function sincronizarReloj() {
+  try {
+    const t0 = Date.now();
+    const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
+    const t1 = Date.now();
+    const fecha = Date.parse(r.headers.get("Date") || "");
+    if (!isNaN(fecha)) desfaseReloj = fecha - (t0 + t1) / 2;
+  } catch {}
+}
+
+function htmlContador() {
+  return (
+    `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Nuestro tiempo</title>` +
+    `<link rel="stylesheet" href="${FUENTE_CARTA}"><style>${CSS_CONTADOR}</style></head><body>` +
+    `<main class="caja"><div class="corazon">♡</div>` +
+    `<h1>Nuestro tiempo</h1>` +
+    `<p class="desde">Desde el 14 de febrero de 2024 · 10:24 p. m.</p>` +
+    `<div class="rejilla" id="rejilla"></div>` +
+    `<p class="total" id="total"></p>` +
+    `</main><script>` +
+    `var INICIO=Date.parse(${JSON.stringify(INICIO_CONTADOR)}),DESFASE=${Number(desfaseReloj) || 0};` +
+    `var U=[["años","y"],["meses","mo"],["días","d"],["horas","h"],["minutos","mi"],["segundos","s"]];` +
+    `function pasos(ms){` +
+    // hora de Colombia = UTC-5 fijo: se corre el reloj 5 h y se leen los campos UTC
+    `var a=new Date(INICIO-5*3600000),b=new Date(ms-5*3600000);` +
+    `var y=b.getUTCFullYear()-a.getUTCFullYear(),mo=b.getUTCMonth()-a.getUTCMonth(),d=b.getUTCDate()-a.getUTCDate(),` +
+    `h=b.getUTCHours()-a.getUTCHours(),mi=b.getUTCMinutes()-a.getUTCMinutes(),s=b.getUTCSeconds()-a.getUTCSeconds();` +
+    `if(s<0){s+=60;mi--}if(mi<0){mi+=60;h--}if(h<0){h+=24;d--}` +
+    `if(d<0){d+=new Date(Date.UTC(b.getUTCFullYear(),b.getUTCMonth(),0)).getUTCDate();mo--}` +
+    `if(mo<0){mo+=12;y--}return {y:y,mo:mo,d:d,h:h,mi:mi,s:s}}` +
+    `var cont=document.getElementById("rejilla");` +
+    `U.forEach(function(u){var e=document.createElement("div");e.className="u";e.innerHTML='<b id="v-'+u[1]+'">0</b><span>'+u[0]+'</span>';cont.appendChild(e)});` +
+    `function tick(){var ahora=Date.now()+DESFASE;if(ahora<INICIO)ahora=INICIO;var p=pasos(ahora);` +
+    `U.forEach(function(u){document.getElementById("v-"+u[1]).textContent=p[u[1]]});` +
+    `var dias=Math.floor((ahora-INICIO)/864e5);` +
+    `document.getElementById("total").textContent="= "+dias.toLocaleString("es-CO")+" días en total"}` +
+    `tick();setInterval(tick,1000);` +
+    `<\/script></body></html>`
+  );
+}
+
 /* ---------- portafolio de Spotify ---------- */
 
 function formatoTitulo(t) {
@@ -590,6 +656,10 @@ async function route() {
   const key = claveActual();
   marcarActivo();
 
+  if (key === "contador") {
+    peticion++;
+    return mostrarEnVisor(htmlContador());
+  }
   if (key.startsWith("carta-")) {
     const id = Number(key.slice(6));
     if (cartas.some((c) => c.id === id)) return abrirCarta(id);
@@ -626,6 +696,7 @@ function mostrarLogin(mensaje = "") {
 }
 
 async function entrar(session) {
+  sincronizarReloj(); // ajusta el contador con la hora del servidor
   miId = session.user.id;
   isAdmin =
     (session.user.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
