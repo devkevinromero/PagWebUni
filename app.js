@@ -8,6 +8,10 @@ const ADMIN_EMAIL = "kestebanrquevedo@gmail.com";
 // Frase corta de la pantalla de inicio (pon la tuya)
 const FRASE_LOGIN = "Aquí guardo lo que no quiero olvidar.";
 
+// Cartas que NO se marcan como "nueva" para nadie (poner su fecha AAAA-MM-DD).
+// La carta siguiente que se suba sí se marca como siempre.
+const SIN_AVISO_NUEVA = ["2026-07-13"];
+
 // Categorías de cartas: nombre en el menú y textos fijos de la plantilla
 // (título arriba de la carta y firma abajo). Se cambian aquí.
 const CATEGORIAS = {
@@ -580,7 +584,8 @@ function renderMenu() {
       a.href = `#carta-${c.id}`;
       a.dataset.key = `carta-${c.id}`;
       // el ícono de "sin leer" lo lleva la última carta hasta que se abre (y late despacio)
-      const nueva = c === ultimaDelGrupo && !vistas.has(c.id);
+      const nueva =
+        c === ultimaDelGrupo && !vistas.has(c.id) && !SIN_AVISO_NUEVA.includes(c.fecha);
       a.innerHTML =
         `<span class="material-icons${nueva ? " latido" : ""}">${nueva ? "mark_email_unread" : "mail"}</span>` +
         `<span class="label"></span>` +
