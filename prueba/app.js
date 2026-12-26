@@ -86,16 +86,6 @@ img {
 @media (prefers-reduced-motion: reduce) {
   .hoja { animation: none; }
 }
-@media (prefers-color-scheme: dark) {
-  body { background: #16120e; color: #eadfcf; }
-  .hoja { background: #231d17; box-shadow: 0 2px 18px rgba(0, 0, 0, 0.45); }
-  .watari, h4 { color: #eadfcf; }
-  h6 { color: #b9ab98; }
-  .enlace a { color: #eadfcf; text-decoration-color: #eadfcf; }
-  .sobre g { fill: #eadfcf; }
-  .sobre g:hover { fill: #c9a7e8; }
-  img { filter: brightness(0.92); }
-}
 `;
 
 // Fuente de las cartas: se descarga igual en celular y en PC
@@ -201,6 +191,31 @@ p {
 .chip.cat-ella { background: #e9ddf7; color: #5a3d86; }
 .chip.cat-el { background: #dcebfa; color: #35618f; }
 .nueva { margin: 0 0 0 auto; }
+.cabeza { display: flex; align-items: center; gap: 14px; }
+.cabeza .titulo { flex: 1; min-width: 0; }
+.caratula {
+  width: 64px; height: 64px; flex-shrink: 0; margin: 0 0 12px;
+  border-radius: 12px; object-fit: cover; box-shadow: 0 2px 8px rgba(80, 60, 30, 0.2);
+  opacity: 0; transform: scale(0.92);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.caratula.lista { opacity: 1; transform: none; }
+.caratula[hidden] { display: none; }
+.contenedor { gap: 10px; flex-wrap: wrap; }
+.escuchar {
+  padding: 9px 16px; border-radius: 999px; border: 1px solid #d6c4ee;
+  background: #f4effa; color: #4a2f72; cursor: pointer;
+  font-family: 'Courier New', Courier, monospace; font-size: 13px; font-weight: bold;
+  transition: transform 0.2s ease, background 0.25s;
+}
+.escuchar:hover { transform: scale(1.04); background: #ece2f8; }
+.escuchar:active { transform: scale(0.97); }
+.reproductor {
+  overflow: hidden; max-height: 0; opacity: 0; margin: 0;
+  transition: max-height 0.45s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.35s ease, margin 0.35s ease;
+}
+.reproductor.abierto { max-height: 170px; opacity: 1; margin: 4px 0 12px; }
+.reproductor iframe { width: 100%; height: 152px; border: 0; border-radius: 12px; display: block; }
 .filtros {
   max-width: 640px;
   margin: 14px auto 0;
@@ -250,24 +265,7 @@ p {
 }
 @media (prefers-reduced-motion: reduce) {
   .tarjeta, .tarjeta.reaparece { animation: none; transition: none; }
-  .deslizador { transition: none; }
-}
-@media (prefers-color-scheme: dark) {
-  body { background: #16120e; color: #eadfcf; }
-  .tarjeta { background: #231d17; border-color: #3a3228; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.4); }
-  .tarjeta:hover { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
-  .filtro { background: #231d17; border-color: #3a3228; color: #b9ab98; }
-  .filtro.activa { color: #f1e8da; background: transparent; border-color: transparent; }
-  .filtro.activa.cat-ella { color: #e3d2f7; }
-  .filtro.activa.cat-el { color: #cfe3f8; }
-  .deslizador { background: #3a3228; border-color: #4a4034; }
-  .deslizador.cat-ella { background: #3d2f55; border-color: #54407a; }
-  .deslizador.cat-el { background: #23394f; border-color: #35557a; }
-  .nueva { background: #3a3228; color: #cdbfae; }
-  .chip.cat-ella { background: #3d2f55; color: #e3d2f7; }
-  .chip.cat-el { background: #23394f; color: #cfe3f8; }
-  .tarjeta.cat-ella { border-left-color: #8a73b8; }
-  .tarjeta.cat-el { border-left-color: #5f8cc0; }
+  .deslizador, .reproductor, .caratula { transition: none; }
 }
 `;
 // Diseño del contador: mismo papel crema y letra manuscrita que las cartas
@@ -286,13 +284,6 @@ h1 { font-family: 'Dancing Script', cursive; color: #6b5d4d; font-size: 40px; ma
 @keyframes aparecer { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes latir { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
-@media (prefers-color-scheme: dark) {
-  body { background: #16120e; color: #eadfcf; }
-  h1 { color: #d9cbb8; }
-  .desde, .total, .u span { color: #b9ab98; }
-  .u { background: #231d17; border-color: #3a3228; box-shadow: 0 2px 14px rgba(0,0,0,.4); }
-  .u b { color: #d9c8f0; }
-}
 `;
 const LOGO_SPOTIFY =
   "https://upload.wikimedia.org/wikipedia/commons/9/99/Black_Spotify_logo_with_text.svg";
@@ -315,6 +306,7 @@ let cartas = []; // [{id, fecha, etiqueta, categoria}] ordenadas por fecha
 let canciones = []; // [{id, orden, titulo}] (solo para el panel), la más nueva primero
 let isAdmin = false;
 let miId = null; // id del usuario con sesión
+let miEmail = "";
 
 // el admin toca todo; la otra cuenta solo lo que ella misma creó
 function puedeEditar(item) {
@@ -608,14 +600,20 @@ function htmlPortafolio(lista) {
   const tarjetas = lista
     .map((c, i) => {
       const k = claveCategoria(c);
+      const pista = ((c.url || "").match(/\/track\/([A-Za-z0-9]+)/) || [])[1] || "";
       return (
-        `<article class="tarjeta cat-${k}" data-cat="${k}" style="--i:${Math.min(i, 8)}">` +
+        `<article class="tarjeta cat-${k}" data-cat="${k}"${pista ? ` data-track="${pista}"` : ""} style="--i:${Math.min(i, 8)}">` +
         `<div class="etiquetas"><span class="chip cat-${k}">${esc(CATEGORIAS[k].nombre)}</span>` +
         (i === 0 && lista.length > 1 ? `<span class="nueva">Nueva</span>` : "") +
         `</div>` +
-        `<p class="titulo">${formatoTitulo(c.titulo)}</p>` +
+        `<div class="cabeza">` +
+        (pista ? `<img class="caratula" alt="" hidden>` : "") +
+        `<p class="titulo">${formatoTitulo(c.titulo)}</p></div>` +
         `<div class="contenedor"><a href="${urlSegura(c.url)}" class="svg-button" target="_blank" rel="noopener">` +
-        `<img src="${BOTON_SPOTIFY}" alt="Botón SVG" /></a></div>` +
+        `<img src="${BOTON_SPOTIFY}" alt="Botón SVG" /></a>` +
+        (pista ? `<button type="button" class="escuchar" data-play>▶ Escuchar aquí</button>` : "") +
+        `</div>` +
+        (pista ? `<div class="reproductor"></div>` : "") +
         (c.descripcion && c.descripcion.trim()
           ? `<p class="desc">${formatoDescripcion(c.descripcion)}</p>`
           : "") +
@@ -636,7 +634,21 @@ function htmlPortafolio(lista) {
     `document.addEventListener("click",function(e){var b=e.target.closest("[data-filtro]");if(!b)return;var f=b.dataset.filtro;` +
     `document.querySelectorAll("[data-filtro]").forEach(function(x){x.classList.toggle("activa",x===b)});mover(b,true);` +
     `var j=0;document.querySelectorAll(".tarjeta").forEach(function(t){var ver=f==="todas"||t.dataset.cat===f;t.hidden=!ver;` +
-    `t.classList.remove("reaparece");if(ver){t.style.setProperty("--j",Math.min(j++,6));t.offsetWidth;t.classList.add("reaparece")}})});})();<\/script>`;
+    `t.classList.remove("reaparece");if(ver){t.style.setProperty("--j",Math.min(j++,6));t.offsetWidth;t.classList.add("reaparece")}})});})();` +
+    // reproductor dentro de la tarjeta (se carga solo al tocar, y solo uno a la vez)
+    `document.addEventListener("click",function(e){var b=e.target.closest("[data-play]");if(!b)return;` +
+    `var t=b.closest(".tarjeta"),r=t.querySelector(".reproductor"),id=t.dataset.track;` +
+    `function cerrar(x){x.classList.remove("abierto");var bb=x.closest(".tarjeta").querySelector("[data-play]");if(bb)bb.textContent="▶ Escuchar aquí";setTimeout(function(){if(!x.classList.contains("abierto"))x.innerHTML=""},480)}` +
+    `document.querySelectorAll(".reproductor.abierto").forEach(function(x){if(x!==r)cerrar(x)});` +
+    `if(r.classList.contains("abierto")){cerrar(r);return}` +
+    `r.innerHTML='<iframe src="https://open.spotify.com/embed/track/'+id+'?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>';` +
+    `r.offsetWidth;r.classList.add("abierto");b.textContent="■ Cerrar"});` +
+    // carátulas (Spotify las entrega a partir del link); si falla, la tarjeta queda sin carátula
+    `document.querySelectorAll(".tarjeta[data-track]").forEach(function(t){var id=t.dataset.track,img=t.querySelector(".caratula"),k="car_"+id,c=null;` +
+    `try{c=sessionStorage.getItem(k)}catch(e){}` +
+    `function poner(u){img.onload=function(){img.classList.add("lista")};img.src=u;img.hidden=false}` +
+    `if(c){poner(c);return}` +
+    `fetch("https://open.spotify.com/oembed?url="+encodeURIComponent("https://open.spotify.com/track/"+id)).then(function(r){return r.json()}).then(function(j){if(j&&j.thumbnail_url){try{sessionStorage.setItem(k,j.thumbnail_url)}catch(e){}poner(j.thumbnail_url)}}).catch(function(){})});<\/script>`;
   return (
     `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Spotify</title>` +
     `<style>${CSS_PORTAFOLIO}</style></head><body>` +
@@ -737,12 +749,14 @@ async function abrirCarta(id) {
   if (token !== peticion) return;
 
   mostrarEnVisor(htmlDeCarta(carta));
+  prepararReaccion(id);
   marcarLeida(id);
   renderMenu();
 }
 
 async function route() {
   if (document.body.classList.contains("bloqueado")) return;
+  ocultarReaccion();
   const key = claveActual();
   marcarActivo();
 
@@ -755,6 +769,76 @@ async function route() {
     if (cartas.some((c) => c.id === id)) return abrirCarta(id);
   }
   abrirPortafolio();
+}
+
+/* ---------- reacción con corazón en las cartas ---------- */
+
+let reaccion = { id: null, filas: [], ok: false };
+const nombreDe = (email) =>
+  (email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase() ? "Watari" : "Zoe";
+
+function pintarReaccion() {
+  const caja = $("reaccion");
+  const mia = reaccion.filas.some((f) => f.user_id === miId);
+  const otras = reaccion.filas.filter((f) => f.user_id !== miId);
+  $("reaccion-corazon").textContent = mia ? "♥" : "♡";
+  $("reaccion-txt").textContent = mia ? "Te encantó" : "Me encantó";
+  $("reaccion-btn").classList.toggle("activa", mia);
+  $("reaccion-btn").setAttribute("aria-pressed", String(mia));
+  const otro = $("reaccion-otro");
+  otro.textContent = otras.length
+    ? `A ${nombreDe(otras[0].email)} le encantó ♥`
+    : "";
+  otro.classList.toggle("hay", otras.length > 0);
+  caja.classList.toggle("visible", reaccion.ok);
+}
+
+function ocultarReaccion() {
+  reaccion = { id: null, filas: [], ok: false };
+  const caja = $("reaccion");
+  if (caja) caja.classList.remove("visible");
+}
+
+async function prepararReaccion(id) {
+  reaccion = { id, filas: [], ok: false };
+  const { data, error } = await sb
+    .from("reacciones")
+    .select("user_id, email")
+    .eq("carta_id", id);
+  if (reaccion.id !== id) return; // ya se cambió de carta
+  if (error) {
+    console.warn("Reacciones no disponibles:", error.message); // falta reacciones.sql
+    return;
+  }
+  reaccion.filas = data || [];
+  reaccion.ok = true;
+  pintarReaccion();
+}
+
+async function alternarReaccion() {
+  const id = reaccion.id;
+  if (!id || !reaccion.ok) return;
+  const antes = reaccion.filas;
+  const mia = antes.some((f) => f.user_id === miId);
+  const btn = $("reaccion-btn");
+  btn.classList.remove("pop");
+  if (mia) {
+    reaccion.filas = antes.filter((f) => f.user_id !== miId);
+  } else {
+    reaccion.filas = [...antes, { user_id: miId, email: miEmail }];
+    void btn.offsetWidth;
+    btn.classList.add("pop");
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+  pintarReaccion();
+  const { error } = mia
+    ? await sb.from("reacciones").delete().eq("carta_id", id).eq("user_id", miId)
+    : await sb.from("reacciones").insert({ carta_id: id });
+  if (error && reaccion.id === id) {
+    console.error(error);
+    reaccion.filas = antes; // no se pudo guardar: vuelve a como estaba
+    pintarReaccion();
+  }
 }
 
 /* ---------- sesión ---------- */
@@ -788,6 +872,7 @@ function mostrarLogin(mensaje = "") {
 async function entrar(session) {
   sincronizarReloj(); // ajusta el contador con la hora del servidor
   miId = session.user.id;
+  miEmail = session.user.email || "";
   isAdmin =
     (session.user.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
   document
@@ -1477,6 +1562,7 @@ function conectarEventos() {
   $("tab-canciones").addEventListener("click", () => mostrarTab("canciones"));
   $("a-cerrar").addEventListener("click", () => ocultarOverlay($("admin")));
   iframe.addEventListener("load", visorListo);
+  $("reaccion-btn").addEventListener("click", alternarReaccion);
 
   // vista previa y borrador: se actualizan al escribir en cualquiera de los dos formularios
   ["admin-form", "cancion-form"].forEach((id) => {
