@@ -20,7 +20,7 @@
       href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=lote2b" />
+    <link rel="stylesheet" href="style.css?v=lote3" />
   </head>
   <body class="bloqueado">
     <!-- INICIO DE SESIÓN -->
@@ -100,6 +100,8 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <main class="main-content">
       <div id="progreso" aria-hidden="true"></div>
+      <div id="sin-conexion" class="aviso-flotante sin-conexion" role="status">Sin conexión · mostrando lo guardado</div>
+      <button type="button" id="aviso-vivo" class="aviso-flotante aviso-vivo"></button>
       <div id="reaccion" class="reaccion">
         <button type="button" id="reaccion-btn" class="reaccion-btn" aria-pressed="false">
           <span id="reaccion-corazon" class="reaccion-corazon">♡</span>
@@ -268,6 +270,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=lote2b"></script>
+    <script src="app.js?v=lote3"></script>
   </body>
 </html>

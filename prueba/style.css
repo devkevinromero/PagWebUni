@@ -681,3 +681,20 @@ iframe#viewer.cargando {
 @media (prefers-reduced-motion: reduce) {
   .reaccion { transition: opacity 0.2s; }
 }
+
+/* ---------- avisos flotantes: cambios en vivo / sin conexión ---------- */
+.aviso-flotante {
+  position: fixed; left: 50%; bottom: 18px; z-index: 40;
+  transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+  max-width: 92vw; padding: 9px 16px; border-radius: 999px;
+  border: 1px solid var(--morado-pastel, #e9ddf7);
+  background: rgba(255, 255, 255, 0.95); color: #5a3d86;
+  font: 600 13px/1.2 inherit; font-family: inherit;
+  box-shadow: 0 6px 18px rgba(90, 61, 134, 0.18);
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.aviso-flotante.visible { opacity: 1; transform: translate(-50%, 0); }
+.aviso-vivo.visible { pointer-events: auto; cursor: pointer; }
+.sin-conexion { bottom: auto; top: 14px; background: #f4eee3; color: #7a6a52; border-color: #e6dcc8; font-weight: 500; }
+.sin-conexion.visible { transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .aviso-flotante { transition: opacity 0.2s; } }

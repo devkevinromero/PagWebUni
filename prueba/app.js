@@ -477,7 +477,69 @@ function formatear(t) {
     .replace(/\r?\n/g, "<br>");
 }
 
-function plantillaCarta(c) {
+
+/* ---------- sobre que se abre + carta que se escribe sola (solo modo texto) ---------- */
+// true = solo la primera vez que se abre cada carta en este dispositivo; false = siempre (para probar)
+const ANIMAR_SOLO_LA_PRIMERA_VEZ = false;
+
+const CSS_ENTRADA = `
+.sobre-previa { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 22px; background: #f4eee3; cursor: pointer;
+  transition: opacity 0.7s ease; }
+.sobre-previa.fuera { opacity: 0; pointer-events: none; }
+.sobre-previa p { margin: 0; font-family: 'Dancing Script', cursive; font-size: 22px; color: #8a7f70;
+  transition: opacity 0.3s; animation: latir 2.4s ease-in-out infinite; }
+.sobre-previa.abierto p { opacity: 0; animation: none; }
+.sobre { position: relative; width: min(250px, 68vw); aspect-ratio: 1.5; border-radius: 8px;
+  background: #e6dcc8; box-shadow: 0 10px 28px rgba(120, 95, 60, 0.2); }
+.sobre .papel { position: absolute; left: 7%; right: 7%; top: 7%; bottom: 10%; background: #fffdf9;
+  border-radius: 4px; transition: transform 0.8s cubic-bezier(0.3, 0.7, 0.3, 1) 0.4s; }
+.sobre .frente { position: absolute; inset: 0; border-radius: 8px;
+  background: linear-gradient(to top right, #efe6d4 49.5%, transparent 50%),
+              linear-gradient(to top left, #ebe1cd 49.5%, transparent 50%); }
+.sobre .solapa { position: absolute; left: 0; right: 0; top: 0; height: 58%; background: #e0d4bd;
+  clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; z-index: 2;
+  transition: transform 0.6s ease, z-index 0s 0.3s; }
+.sobre .sello { position: absolute; left: 50%; top: 52%; z-index: 3; transform: translate(-50%, -50%);
+  width: 34px; height: 34px; border-radius: 50%; background: #c9a7e8; color: #fff; font-size: 18px;
+  display: flex; align-items: center; justify-content: center; transition: opacity 0.3s; }
+.sobre-previa.abierto .solapa { transform: rotateX(180deg); z-index: 0; }
+.sobre-previa.abierto .sello { opacity: 0; }
+.sobre-previa.abierto .papel { transform: translateY(-38%); }
+@keyframes latir { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.Text .c { opacity: 0; transition: opacity 0.35s ease; }
+.Text .c.v { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .sobre-previa { display: none; } .Text .c { opacity: 1; transition: none; } }
+`;
+
+const JS_ENTRADA = `(function(){
+var pre=document.getElementById("sobre-previa"),t=document.querySelector(".Text"),sp=[],i=0,raf=0,listo=false;
+function todo(){cancelAnimationFrame(raf);sp.forEach(function(s){s.className="c v"});i=sp.length}
+function salir(){if(pre){pre.classList.add("fuera");setTimeout(function(){pre.remove()},800)}}
+try{
+ var w=document.createTreeWalker(t,NodeFilter.SHOW_TEXT),ns=[],n;
+ while((n=w.nextNode()))if(n.nodeValue.trim())ns.push(n);
+ ns.forEach(function(nodo){var fr=document.createDocumentFragment();
+  nodo.nodeValue.split(/(\\s+)/).forEach(function(p){
+   if(!p)return;
+   if(/^\\s+$/.test(p)){fr.appendChild(document.createTextNode(p));return}
+   Array.from(p).forEach(function(ch){var s=document.createElement("span");s.className="c";s.textContent=ch;sp.push(s);fr.appendChild(s)})});
+  nodo.parentNode.replaceChild(fr,nodo)});
+}catch(e){todo();salir()}
+function escribir(){
+ listo=true;var N=sp.length,dur=Math.min(14000,Math.max(2500,N*26)),t0=performance.now();
+ (function paso(ahora){var k=Math.min(N,Math.floor((ahora-t0)/dur*N));
+  for(;i<k;i++)sp[i].className="c v";
+  if(i<N)raf=requestAnimationFrame(paso)})(t0)}
+function abrir(){if(pre.classList.contains("abierto"))return;pre.classList.add("abierto");
+ try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+ setTimeout(function(){salir();escribir()},1500)}
+if(pre){pre.addEventListener("click",abrir)}
+document.addEventListener("click",function(){if(listo&&i<sp.length)todo()});
+if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches){todo();salir()}
+})();`;
+
+function plantillaCarta(c, animar = false) {
   const cat = CATEGORIAS[claveCategoria(c)];
   const fecha = c.fecha_mostrar || formatoFecha(c.fecha);
   const despedida = c.despedida ? "<br>" + formatear(c.despedida) : "";
@@ -487,12 +549,17 @@ function plantillaCarta(c) {
     `<link rel="preconnect" href="https://fonts.googleapis.com">` +
     `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>` +
     `<link rel="stylesheet" href="${FUENTE_CARTA}">` +
-    `<style>${CSS_CARTA}</style></head><body><div class="hoja">` +
+    `<style>${CSS_CARTA}${animar ? CSS_ENTRADA : ""}</style></head><body>` +
+    (animar
+      ? `<div class="sobre-previa" id="sobre-previa"><div class="sobre"><div class="papel"></div><div class="frente"></div>` +
+        `<div class="solapa"></div><div class="sello">♥</div></div><p>toca para abrir</p></div>`
+      : "") +
+    `<div class="hoja">` +
     `<h1>${esc(cat.titulo)}</h1>` +
     `<h6>${esc(fecha)}</h6>` +
     `<p class="Text">${formatear(c.texto)}${despedida}</p>` +
     `<p class="watari">${esc(cat.firma)}</p>` +
-    `</div></body></html>`
+    `</div>${animar ? `<script>${JS_ENTRADA}<\/script>` : ""}</body></html>`
   );
 }
 
@@ -515,8 +582,8 @@ function prepararHtml({ html, base_url }) {
     : base + html;
 }
 
-function htmlDeCarta(c) {
-  return c.modo === "texto" ? plantillaCarta(c) : prepararHtml(c);
+function htmlDeCarta(c, animar = false) {
+  return c.modo === "texto" ? plantillaCarta(c, animar) : prepararHtml(c);
 }
 
 /* ---------- contador "Nuestro tiempo" ---------- */
@@ -705,6 +772,42 @@ function marcarActivo() {
   });
 }
 
+
+/* ---------- leer sin internet: copia de lo ya visto, solo en este dispositivo ---------- */
+const OFF = "off_";
+function guardarOff(k, v) {
+  try {
+    localStorage.setItem(OFF + k, JSON.stringify(v));
+  } catch {}
+}
+function leerOff(k) {
+  try {
+    return JSON.parse(localStorage.getItem(OFF + k) || "null");
+  } catch {
+    return null;
+  }
+}
+function borrarOff() {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(OFF))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {}
+}
+function avisarSinConexion(si) {
+  const el = $("sin-conexion");
+  if (el) el.classList.toggle("visible", si);
+}
+window.addEventListener("offline", () => avisarSinConexion(true));
+window.addEventListener("online", () => {
+  avisarSinConexion(false);
+  if (!document.body.classList.contains("bloqueado")) {
+    cache.clear();
+    portafolioHtml = null;
+    cargarCartas();
+  }
+});
+
 /* ---------- visor ---------- */
 
 async function abrirPortafolio() {
@@ -723,9 +826,13 @@ async function abrirPortafolio() {
     if (token !== peticion) return;
     if (error) {
       console.error(error);
-      mensajeEnVisor("No se pudo cargar el portafolio.");
-      return;
-    }
+      data = leerOff("canciones");
+      if (!data) {
+        mensajeEnVisor("No se pudo cargar el portafolio. Revisa tu conexión.");
+        return;
+      }
+      avisarSinConexion(true);
+    } else guardarOff("canciones", data);
     portafolioHtml = htmlPortafolio(data);
   }
   if (token !== peticion) return;
@@ -744,15 +851,20 @@ async function abrirCarta(id) {
     if (token !== peticion) return;
     if (error) {
       console.error(error);
-      mensajeEnVisor("No se pudo cargar la carta.");
-      return;
-    }
+      data = leerOff("carta_" + id);
+      if (!data) {
+        mensajeEnVisor("No se pudo cargar la carta. Revisa tu conexión: solo se pueden leer sin internet las que ya abriste antes.");
+        return;
+      }
+      avisarSinConexion(true);
+    } else guardarOff("carta_" + id, data);
     carta = data;
     cache.set(id, carta);
   }
   if (token !== peticion) return;
 
-  mostrarEnVisor(htmlDeCarta(carta));
+  const animar = !ANIMAR_SOLO_LA_PRIMERA_VEZ || !leidas().has(id);
+  mostrarEnVisor(htmlDeCarta(carta, animar));
   prepararReaccion(id);
   marcarLeida(id);
   renderMenu();
@@ -845,11 +957,69 @@ async function alternarReaccion() {
   }
 }
 
+
+/* ---------- cambios en vivo (Supabase Realtime) ---------- */
+let canal = null;
+let timerVivo = null;
+let accionVivo = null;
+function mostrarAvisoVivo(texto, accion) {
+  const el = $("aviso-vivo");
+  if (!el) return;
+  el.textContent = texto;
+  accionVivo = accion || null;
+  el.classList.add("visible");
+  try {
+    navigator.vibrate && navigator.vibrate(12);
+  } catch {}
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("visible"), 8000);
+}
+function hayCambio(p) {
+  cache.clear();
+  const tabla = p.table;
+  const propio = p.new && p.new.creado_por && p.new.creado_por === miId;
+  if (tabla === "canciones") {
+    portafolioHtml = null; // se vuelve a armar la próxima vez que se abra
+    if (p.eventType === "INSERT" && !propio)
+      mostrarAvisoVivo("Hay una canción nueva ♡", () => (location.hash = "#portafolio") && route());
+  }
+  clearTimeout(timerVivo);
+  timerVivo = setTimeout(async () => {
+    if (tabla === "cartas") {
+      await cargarCartas();
+      if (p.eventType === "INSERT" && !propio) mostrarAvisoVivo("Llegó una carta nueva ♡");
+    }
+  }, 500);
+}
+function escucharCambios() {
+  if (canal || !sb || !sb.channel) return;
+  try {
+    canal = sb
+      .channel("cambios")
+      .on("postgres_changes", { event: "*", schema: "public", table: "cartas" }, hayCambio)
+      .on("postgres_changes", { event: "*", schema: "public", table: "canciones" }, hayCambio)
+      .subscribe();
+  } catch (e) {
+    console.warn("Sin cambios en vivo:", e);
+    canal = null;
+  }
+}
+function dejarDeEscuchar() {
+  if (canal && sb) {
+    try {
+      sb.removeChannel(canal);
+    } catch {}
+  }
+  canal = null;
+}
+
 /* ---------- sesión ---------- */
 
 let timerBloqueo = null;
 function mostrarLogin(mensaje = "") {
   peticion++;
+  dejarDeEscuchar();
+  borrarOff();
   cartas = [];
   canciones = [];
   cache.clear();
@@ -885,6 +1055,7 @@ async function entrar(session) {
 
   clearTimeout(timerBloqueo);
   await cargarCartas();
+  escucharCambios();
   document.body.classList.remove("bloqueado"); // el sitio aparece detrás...
   ocultarOverlay($("login")); // ...mientras la pantalla de inicio se desvanece
   // siempre se empieza en el portafolio (sin añadir un paso extra al historial)
@@ -908,7 +1079,15 @@ async function cargarCartas() {
   if (error) ({ data, error } = await pedir("id, fecha, etiqueta, categoria"));
   // si todavía no se ejecutó categorias.sql, la columna no existe: se carga sin ella
   if (error) ({ data, error } = await pedir("id, fecha, etiqueta"));
-  if (error) console.error(error);
+  if (error) {
+    console.error(error);
+    const guardadas = leerOff("cartas");
+    if (guardadas) {
+      data = guardadas;
+      error = null;
+      avisarSinConexion(true);
+    }
+  } else guardarOff("cartas", data);
   cartas = error ? [] : data;
   renderMenu();
   if (isAdmin) renderListaAdmin();
@@ -1567,6 +1746,10 @@ function conectarEventos() {
   $("a-cerrar").addEventListener("click", () => ocultarOverlay($("admin")));
   iframe.addEventListener("load", visorListo);
   $("reaccion-btn").addEventListener("click", alternarReaccion);
+  $("aviso-vivo").addEventListener("click", () => {
+    $("aviso-vivo").classList.remove("visible");
+    if (accionVivo) accionVivo();
+  });
 
   // vista previa y borrador: se actualizan al escribir en cualquiera de los dos formularios
   ["admin-form", "cancion-form"].forEach((id) => {
@@ -1653,6 +1836,11 @@ async function iniciar() {
   sb.auth.onAuthStateChange((evento) => {
     if (evento === "SIGNED_OUT") mostrarLogin();
   });
+  try {
+    if ("serviceWorker" in navigator)
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+  } catch {}
+  if (!navigator.onLine) avisarSinConexion(true);
 }
 
 iniciar();

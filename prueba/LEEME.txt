@@ -1,3 +1,9 @@
 Carpeta de pruebas: copia de la pagina para probar mejoras sin tocar la pagina real.
 Se abre en /prueba/ . Si algo gusta, se pasa a la pagina real; si no, se borra esta carpeta.
 La copia de respaldo de la pagina original esta en la etiqueta "respaldo-2026-12-26".
+
+LOTE 3 (26 dic 2026)
+- Sobre que se abre + carta que se escribe sola (solo cartas de "solo texto"). Un toque muestra todo el texto.
+  ANIMAR_SOLO_LA_PRIMERA_VEZ en app.js: false = siempre (prueba), true = solo la primera vez.
+- Cambios en vivo (Supabase Realtime): requiere ejecutar tiempo-real.sql una vez.
+- Sin internet: sw.js (guarda la página) + copia en el dispositivo de lo ya abierto (se borra al cerrar sesión).
