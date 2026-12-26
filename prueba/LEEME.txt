@@ -1,0 +1,3 @@
+Carpeta de pruebas: copia de la pagina para probar mejoras sin tocar la pagina real.
+Se abre en /prueba/ . Si algo gusta, se pasa a la pagina real; si no, se borra esta carpeta.
+La copia de respaldo de la pagina original esta en la etiqueta "respaldo-2026-12-26".
