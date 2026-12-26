@@ -1,0 +1,34 @@
+# Mantiene al día la versión pública /muestra/ (sin login, con las cartas difuminadas).
+# La muestra usa el mismo app.js y style.css de la página real; solo su index.html se regenera
+# a partir del index.html real cada vez que éste cambia.
+name: Actualizar muestra
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - muestra/construir.js
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regenerar muestra/index.html
+        run: node muestra/construir.js
+      - name: Guardar si cambió
+        run: |
+          if [ -n "$(git status --porcelain muestra/index.html)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add muestra/index.html
+            git commit -m "Actualizar muestra"
+            git push
+          else
+            echo "Sin cambios"
+          fi
