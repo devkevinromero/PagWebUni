@@ -21,6 +21,7 @@ const CATEGORIAS = {
 
 // Diseño de las cartas en modo "solo texto": una hoja de papel sobre fondo crema
 const CSS_CARTA = `
+* { -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {
   padding: 22px 14px 56px;
@@ -95,6 +96,9 @@ const FUENTE_CARTA =
 
 // Diseño del portafolio de Spotify: tarjetas suaves sobre fondo crema
 const CSS_PORTAFOLIO = `
+* { -webkit-tap-highlight-color: transparent; }
+button, a { outline: none; }
+button:focus-visible, a:focus-visible { outline: 2px solid #cdb7ea; outline-offset: 2px; }
 html, body { margin: 0; }
 body {
   background: #fbf6ec;
@@ -194,12 +198,12 @@ p {
 .cabeza { display: flex; align-items: center; gap: 14px; }
 .cabeza .titulo { flex: 1; min-width: 0; }
 .caratula {
-  width: 64px; height: 64px; flex-shrink: 0; margin: 0 0 12px;
-  border-radius: 12px; object-fit: cover; box-shadow: 0 2px 8px rgba(80, 60, 30, 0.2);
+  width: 88px; height: 88px; flex-shrink: 0; margin: 0 0 12px; padding: 0;
+  border-radius: 14px; object-fit: cover; box-shadow: 0 2px 8px rgba(80, 60, 30, 0.2);
   opacity: 0; transform: scale(0.92);
   transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
-.caratula.lista { opacity: 1; transform: none; }
+.caratula.cargada { opacity: 1; transform: none; }
 .caratula[hidden] { display: none; }
 .contenedor { gap: 10px; flex-wrap: wrap; }
 .escuchar {
@@ -646,7 +650,7 @@ function htmlPortafolio(lista) {
     // carátulas (Spotify las entrega a partir del link); si falla, la tarjeta queda sin carátula
     `document.querySelectorAll(".tarjeta[data-track]").forEach(function(t){var id=t.dataset.track,img=t.querySelector(".caratula"),k="car_"+id,c=null;` +
     `try{c=sessionStorage.getItem(k)}catch(e){}` +
-    `function poner(u){img.onload=function(){img.classList.add("lista")};img.src=u;img.hidden=false}` +
+    `function poner(u){img.onload=function(){img.classList.add("cargada")};img.src=u;img.hidden=false}` +
     `if(c){poner(c);return}` +
     `fetch("https://open.spotify.com/oembed?url="+encodeURIComponent("https://open.spotify.com/track/"+id)).then(function(r){return r.json()}).then(function(j){if(j&&j.thumbnail_url){try{sessionStorage.setItem(k,j.thumbnail_url)}catch(e){}poner(j.thumbnail_url)}}).catch(function(){})});<\/script>`;
   return (
