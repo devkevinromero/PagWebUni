@@ -556,10 +556,68 @@ body:not(.bloqueado) .menu-toggle {
 
 /* el visor se funde al cambiar de página */
 iframe#viewer {
-  transition: opacity 0.22s ease;
+  transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 iframe#viewer.cargando {
   opacity: 0;
+  transform: translateY(10px);
+}
+
+/* barra fina de progreso de lectura */
+#progreso {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 997;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, #c9a7e8, #9cc4ee);
+  border-radius: 0 3px 3px 0;
+  transition: transform 0.12s linear;
+  pointer-events: none;
+}
+
+/* ===================================================
+   Modo oscuro automático (si el celular o el PC están en modo noche)
+   =================================================== */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --crema: #1b1713;
+    --papel: #241e18;
+    --borde: #3a3228;
+    --texto: #efe6d8;
+    --suave: #b5a998;
+    --morado: #9b78c9;
+    --morado-pastel: #3d2f55;
+    --azul-pastel: #23394f;
+    --neutro-activo: #302920;
+    color-scheme: dark;
+  }
+  .backdrop { background: rgba(0, 0, 0, 0.5); }
+  .sidebar.open { box-shadow: 6px 0 28px rgba(0, 0, 0, 0.5); }
+  .menu-item:hover, .pill:hover { background: #2a231b; }
+  .section-title, .card h2, .frase { color: #d9cbb8; }
+  .separador { color: #5a4e40; }
+  .corazon { color: #a98bd0; }
+  .card input:focus, .card textarea:focus, .card select:focus { outline-color: #7d5fa8; }
+  .btn { color: #fff; }
+  .btn.secundario { color: #cdb7ea; border-color: #5a4577; }
+  .error { color: #ff8a9b; }
+  .ok { color: #8fd694; }
+  .pill.activa { color: #e3d2f7; border-color: #54407a; }
+  .panel { box-shadow: 0 2px 16px rgba(0, 0, 0, 0.35); }
+  .ayuda { color: #9b8f80; }
+  .lista-admin li { border-bottom-color: #2f281f; }
+  .asa { color: #7d7061; }
+  .lista-admin li.arrastrando { background: #2d2438; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+  .cat-titulo.cat-ella, .chip.cat-ella { color: #e3d2f7; }
+  .cat-titulo.cat-el, .chip.cat-el { color: #cfe3f8; }
+  .menu-item.cat-ella:hover { background: #2c2336; }
+  .menu-item.cat-el:hover { background: #1f2c3a; }
+  .menu-item.cat-ella.active, .menu-item.cat-ella.active .material-icons { color: #e3d2f7; }
+  .menu-item.cat-el.active, .menu-item.cat-el.active .material-icons { color: #cfe3f8; }
 }
 
 /* dentro del panel de administración */

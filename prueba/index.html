@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" content="#fffcf6" />
+    <meta name="theme-color" content="#fffcf6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b1713" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -99,6 +101,7 @@
 
     <!-- CONTENEDOR PRINCIPAL -->
     <main class="main-content">
+      <div id="progreso" aria-hidden="true"></div>
       <iframe
         id="viewer"
         title="visor de páginas"

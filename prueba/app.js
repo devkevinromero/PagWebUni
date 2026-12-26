@@ -86,6 +86,16 @@ img {
 @media (prefers-reduced-motion: reduce) {
   .hoja { animation: none; }
 }
+@media (prefers-color-scheme: dark) {
+  body { background: #16120e; color: #eadfcf; }
+  .hoja { background: #231d17; box-shadow: 0 2px 18px rgba(0, 0, 0, 0.45); }
+  .watari, h4 { color: #eadfcf; }
+  h6 { color: #b9ab98; }
+  .enlace a { color: #eadfcf; text-decoration-color: #eadfcf; }
+  .sobre g { fill: #eadfcf; }
+  .sobre g:hover { fill: #c9a7e8; }
+  img { filter: brightness(0.92); }
+}
 `;
 
 // Fuente de las cartas: se descarga igual en celular y en PC
@@ -211,16 +221,53 @@ p {
   cursor: pointer;
   transition: background 0.25s, color 0.25s, border-color 0.25s;
 }
-.filtro.activa { background: #eee8de; color: #111; font-weight: bold; }
-.filtro.activa.cat-ella { background: #e9ddf7; border-color: #d6c4ee; color: #4a2f72; }
-.filtro.activa.cat-el { background: #dcebfa; border-color: #b9d3ee; color: #2b4f78; }
+.filtros { position: relative; }
+.filtro { position: relative; z-index: 1; }
+.filtro.activa { color: #111; font-weight: bold; background: transparent; border-color: transparent; }
+.filtro.activa.cat-ella { color: #4a2f72; }
+.filtro.activa.cat-el { color: #2b4f78; }
+.deslizador {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  height: 0;
+  width: 0;
+  border-radius: 999px;
+  background: #eee8de;
+  border: 1px solid #d9cfbf;
+  box-sizing: border-box;
+  transition: transform 0.4s cubic-bezier(0.34, 1.4, 0.5, 1), width 0.4s cubic-bezier(0.34, 1.4, 0.5, 1), background 0.3s, border-color 0.3s;
+  pointer-events: none;
+}
+.deslizador.cat-ella { background: #e9ddf7; border-color: #d6c4ee; }
+.deslizador.cat-el { background: #dcebfa; border-color: #b9d3ee; }
 .tarjeta[hidden] { display: none; }
+.tarjeta.reaparece { animation: aparecer 0.45s cubic-bezier(0.22, 0.8, 0.3, 1) both; animation-delay: calc(var(--j, 0) * 60ms); }
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tarjeta { animation: none; transition: none; }
+  .tarjeta, .tarjeta.reaparece { animation: none; transition: none; }
+  .deslizador { transition: none; }
+}
+@media (prefers-color-scheme: dark) {
+  body { background: #16120e; color: #eadfcf; }
+  .tarjeta { background: #231d17; border-color: #3a3228; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.4); }
+  .tarjeta:hover { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
+  .filtro { background: #231d17; border-color: #3a3228; color: #b9ab98; }
+  .filtro.activa { color: #f1e8da; background: transparent; border-color: transparent; }
+  .filtro.activa.cat-ella { color: #e3d2f7; }
+  .filtro.activa.cat-el { color: #cfe3f8; }
+  .deslizador { background: #3a3228; border-color: #4a4034; }
+  .deslizador.cat-ella { background: #3d2f55; border-color: #54407a; }
+  .deslizador.cat-el { background: #23394f; border-color: #35557a; }
+  .nueva { background: #3a3228; color: #cdbfae; }
+  .chip.cat-ella { background: #3d2f55; color: #e3d2f7; }
+  .chip.cat-el { background: #23394f; color: #cfe3f8; }
+  .tarjeta.cat-ella { border-left-color: #8a73b8; }
+  .tarjeta.cat-el { border-left-color: #5f8cc0; }
 }
 `;
 // Diseño del contador: mismo papel crema y letra manuscrita que las cartas
@@ -239,6 +286,13 @@ h1 { font-family: 'Dancing Script', cursive; color: #6b5d4d; font-size: 40px; ma
 @keyframes aparecer { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes latir { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+@media (prefers-color-scheme: dark) {
+  body { background: #16120e; color: #eadfcf; }
+  h1 { color: #d9cbb8; }
+  .desde, .total, .u span { color: #b9ab98; }
+  .u { background: #231d17; border-color: #3a3228; box-shadow: 0 2px 14px rgba(0,0,0,.4); }
+  .u b { color: #d9c8f0; }
+}
 `;
 const LOGO_SPOTIFY =
   "https://upload.wikimedia.org/wikipedia/commons/9/99/Black_Spotify_logo_with_text.svg";
@@ -355,6 +409,27 @@ function mostrarEnVisor(html) {
 function visorListo() {
   clearTimeout(timerFallo);
   requestAnimationFrame(() => iframe.classList.remove("cargando"));
+  enlazarProgreso();
+}
+
+// barra fina arriba que avanza mientras se lee
+function enlazarProgreso() {
+  const barra = document.getElementById("progreso");
+  if (!barra) return;
+  barra.style.transform = "scaleX(0)";
+  try {
+    const w = iframe.contentWindow;
+    const d = w.document;
+    const medir = () => {
+      const alto = d.documentElement.scrollHeight - w.innerHeight;
+      const p = alto > 8 ? Math.min(1, Math.max(0, w.scrollY / alto)) : 0;
+      barra.style.transform = `scaleX(${p})`;
+    };
+    w.addEventListener("scroll", medir, { passive: true });
+    medir();
+  } catch {
+    // páginas sin acceso (por ejemplo vistas previas): no se muestra
+  }
 }
 
 /* ---------- pantallas completas con entrada / salida suave ---------- */
@@ -520,7 +595,7 @@ function htmlPortafolio(lista) {
   const hay = (k) => lista.some((c) => claveCategoria(c) === k);
   const filtros =
     hay("ella") && hay("el")
-      ? `<div class="filtros">` +
+      ? `<div class="filtros"><span class="deslizador"></span>` +
         `<button type="button" class="filtro activa" data-filtro="todas">Todas</button>` +
         Object.keys(CATEGORIAS)
           .map(
@@ -549,9 +624,19 @@ function htmlPortafolio(lista) {
     })
     .join("");
   const script =
-    `<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-filtro]");if(!b)return;var f=b.dataset.filtro;` +
-    `document.querySelectorAll("[data-filtro]").forEach(function(x){x.classList.toggle("activa",x===b)});` +
-    `document.querySelectorAll(".tarjeta").forEach(function(t){t.hidden=f!=="todas"&&t.dataset.cat!==f})});<\/script>`;
+    `<script>(function(){var d=document.querySelector(".deslizador");` +
+    `function mover(b,animar){if(!d)return;if(!animar)d.style.transition="none";` +
+    `d.style.width=b.offsetWidth+"px";d.style.height=b.offsetHeight+"px";` +
+    `d.style.transform="translate("+b.offsetLeft+"px,"+b.offsetTop+"px)";` +
+    `d.className="deslizador"+(b.dataset.filtro!=="todas"?" cat-"+b.dataset.filtro:"");` +
+    `if(!animar){d.offsetWidth;d.style.transition=""}}` +
+    `var a=document.querySelector(".filtro.activa");if(a){mover(a,false);` +
+    `window.addEventListener("load",function(){mover(document.querySelector(".filtro.activa"),false)});` +
+    `if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){mover(document.querySelector(".filtro.activa"),false)})}` +
+    `document.addEventListener("click",function(e){var b=e.target.closest("[data-filtro]");if(!b)return;var f=b.dataset.filtro;` +
+    `document.querySelectorAll("[data-filtro]").forEach(function(x){x.classList.toggle("activa",x===b)});mover(b,true);` +
+    `var j=0;document.querySelectorAll(".tarjeta").forEach(function(t){var ver=f==="todas"||t.dataset.cat===f;t.hidden=!ver;` +
+    `t.classList.remove("reaparece");if(ver){t.style.setProperty("--j",Math.min(j++,6));t.offsetWidth;t.classList.add("reaparece")}})});})();<\/script>`;
   return (
     `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Spotify</title>` +
     `<style>${CSS_PORTAFOLIO}</style></head><body>` +
