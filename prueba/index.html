@@ -20,7 +20,7 @@
       href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=lote3" />
+    <link rel="stylesheet" href="style.css?v=panel1" />
   </head>
   <body class="bloqueado">
     <!-- INICIO DE SESIÓN -->
@@ -120,17 +120,72 @@
     <!-- PANEL DE ADMINISTRACIÓN -->
     <div id="admin" class="overlay admin hidden">
       <div class="card ancho">
-        <h2>Administrar</h2>
 
-        <div class="fila tabs">
-          <button type="button" class="pill activa" id="tab-cartas">Cartas</button>
-          <button type="button" class="pill" id="tab-canciones">Canciones</button>
-          <button type="button" class="pill suave" id="a-cerrar">Cerrar</button>
+        <!-- ========== VISTA: INICIO (lista) ========== -->
+        <div id="v-inicio" class="vista-adm">
+          <div class="admin-cab">
+            <h2>Administrar</h2>
+            <button type="button" class="pill suave" id="a-cerrar">Cerrar</button>
+          </div>
+
+          <div id="resumen" class="resumen"></div>
+
+          <div class="fila tabs">
+            <button type="button" class="pill activa" id="tab-cartas">Cartas</button>
+            <button type="button" class="pill" id="tab-canciones">Canciones</button>
+            <button type="button" class="pill solo-extras" id="tab-papelera">Papelera<span id="cuenta-papelera" class="cuenta hidden"></span></button>
+            <button type="button" class="pill" id="tab-mas">Más</button>
+          </div>
+          <p id="lista-msg" class="ok"></p>
+
+          <section id="sec-cartas" class="panel">
+            <div class="barra">
+              <input type="search" id="buscar-cartas" placeholder="Buscar por fecha o etiqueta" autocomplete="off" />
+              <button type="button" class="btn" id="nueva-carta">+ Nueva</button>
+            </div>
+            <div class="filtros-adm" id="filtros-cartas"></div>
+            <ul id="admin-lista" class="lista-admin"></ul>
+          </section>
+
+          <section id="sec-canciones" class="panel hidden">
+            <div class="barra">
+              <span class="ayuda grande">Arriba = lo primero que se ve. Arrastra con ⋮⋮ para cambiar el orden.</span>
+              <button type="button" class="btn" id="nueva-cancion">+ Nueva</button>
+            </div>
+            <ul id="canciones-lista" class="lista-admin"></ul>
+          </section>
+
+          <section id="sec-papelera" class="panel hidden">
+            <div class="barra">
+              <span class="ayuda grande">Lo que borras queda aquí 30 días y luego se elimina solo.</span>
+              <button type="button" class="btn secundario" id="vaciar-papelera">Vaciar</button>
+            </div>
+            <ul id="papelera-lista" class="lista-admin"></ul>
+          </section>
+
+          <section id="sec-mas" class="panel hidden">
+            <h3 class="sub">Copia de seguridad</h3>
+            <p class="ayuda">
+              Descarga todas las cartas y canciones (con borradores y papelera) en un solo archivo.
+              Guárdalo en un lugar privado: contiene tus cartas. No lo subas a GitHub.
+            </p>
+            <div class="fila">
+              <button type="button" class="btn" id="descargar-copia">Descargar copia</button>
+            </div>
+            <p id="mas-msg" class="ok"></p>
+            <p id="aviso-sql" class="ayuda hidden">
+              Para activar papelera, borradores y programar envíos, ejecuta <b>panel.sql</b> en Supabase.
+            </p>
+          </section>
         </div>
 
-        <!-- ========== CARTAS ========== -->
-        <section id="sec-cartas" class="panel">
-          <form id="admin-form">
+        <!-- ========== VISTA: EDITOR DE CARTA ========== -->
+        <div id="v-carta" class="vista-adm hidden">
+          <div class="admin-cab">
+            <button type="button" class="pill suave volver" data-volver>← Volver</button>
+            <h2 id="t-carta">Nueva carta</h2>
+          </div>
+          <form id="admin-form" class="panel">
             <label>
               Para quién
               <select id="a-categoria">
@@ -172,11 +227,7 @@
               </label>
               <label>
                 Despedida
-                <input
-                  type="text"
-                  id="a-despedida"
-                  placeholder="ej. Vuelve pronto <3"
-                />
+                <input type="text" id="a-despedida" placeholder="ej. Vuelve pronto <3" />
               </label>
               <p class="ayuda">
                 Cada Enter es un salto de línea. **negrilla** · Links: [texto](https://enlace) ·
@@ -200,24 +251,41 @@
               </label>
             </div>
 
+            <div class="estado solo-extras">
+              <label>
+                ¿Cuándo se publica?
+                <select id="a-estado">
+                  <option value="ahora">Publicar ahora (y avisar por correo)</option>
+                  <option value="borrador">Guardar como borrador (nadie más la ve)</option>
+                  <option value="programada">Programar para una fecha y hora</option>
+                </select>
+              </label>
+              <label id="a-prog-wrap" class="hidden">
+                Se publica el
+                <input type="datetime-local" id="a-prog" />
+              </label>
+            </div>
+
             <details class="vista" id="prev-carta-det">
               <summary>Vista previa</summary>
               <iframe id="prev-carta" title="Vista previa de la carta" sandbox=""></iframe>
             </details>
 
             <div class="fila">
-              <button type="submit" class="btn" id="a-guardar">Guardar carta</button>
+              <button type="submit" class="btn" id="a-guardar">Publicar carta</button>
               <button type="button" class="btn secundario" id="a-limpiar">Limpiar</button>
             </div>
             <p id="admin-msg" class="error"></p>
           </form>
+        </div>
 
-          <ul id="admin-lista" class="lista-admin"></ul>
-        </section>
-
-        <!-- ========== CANCIONES ========== -->
-        <section id="sec-canciones" class="panel hidden">
-          <form id="cancion-form">
+        <!-- ========== VISTA: EDITOR DE CANCIÓN ========== -->
+        <div id="v-cancion" class="vista-adm hidden">
+          <div class="admin-cab">
+            <button type="button" class="pill suave volver" data-volver>← Volver</button>
+            <h2 id="t-cancion">Nueva canción</h2>
+          </div>
+          <form id="cancion-form" class="panel">
             <label>
               Para quién
               <select id="c-categoria">
@@ -226,12 +294,16 @@
               </select>
             </label>
             <label>
-              Título (Enter = salto de línea)
-              <textarea id="c-titulo" rows="2" placeholder="ej. Fix you - Coldplay"></textarea>
-            </label>
-            <label>
               Link de la canción en Spotify
               <input type="url" id="c-url" placeholder="https://open.spotify.com/track/..." />
+            </label>
+            <div id="c-spotify" class="spotify-info hidden">
+              <img id="c-portada" alt="" />
+              <span id="c-spotify-txt"></span>
+            </div>
+            <label>
+              Título (Enter = salto de línea)
+              <textarea id="c-titulo" rows="2" placeholder="ej. Fix you - Coldplay"></textarea>
             </label>
             <label>
               Descripción
@@ -248,28 +320,38 @@
               salto de línea.
             </p>
 
+            <div class="estado solo-extras">
+              <label>
+                ¿Cuándo se publica?
+                <select id="c-estado">
+                  <option value="ahora">Publicar ahora (y avisar por correo)</option>
+                  <option value="borrador">Guardar como borrador (nadie más la ve)</option>
+                  <option value="programada">Programar para una fecha y hora</option>
+                </select>
+              </label>
+              <label id="c-prog-wrap" class="hidden">
+                Se publica el
+                <input type="datetime-local" id="c-prog" />
+              </label>
+            </div>
+
             <details class="vista" id="prev-cancion-det">
               <summary>Vista previa</summary>
               <iframe id="prev-cancion" title="Vista previa de la canción" sandbox=""></iframe>
             </details>
 
             <div class="fila">
-              <button type="submit" class="btn" id="c-guardar">Guardar canción</button>
+              <button type="submit" class="btn" id="c-guardar">Publicar canción</button>
               <button type="button" class="btn secundario" id="c-limpiar">Limpiar</button>
             </div>
             <p id="cancion-msg" class="error"></p>
           </form>
+        </div>
 
-          <p class="ayuda">
-            Orden del portafolio: la de arriba es la que se ve primero.
-            Arrastra con ⋮⋮ para cambiarla.
-          </p>
-          <ul id="canciones-lista" class="lista-admin"></ul>
-        </section>
       </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=lote3"></script>
+    <script src="app.js?v=panel1"></script>
   </body>
 </html>

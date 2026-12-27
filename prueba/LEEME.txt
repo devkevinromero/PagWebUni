@@ -7,3 +7,8 @@ LOTE 3 (26 dic 2026)
   ANIMAR_SOLO_LA_PRIMERA_VEZ en app.js: false = siempre (prueba), true = solo la primera vez.
 - Cambios en vivo (Supabase Realtime): requiere ejecutar tiempo-real.sql una vez.
 - Sin internet: sw.js (guarda la página) + copia en el dispositivo de lo ya abierto (se borra al cerrar sesión).
+
+PANEL DE ADMINISTRAR NUEVO (27 dic 2026)
+- Lista primero (resumen, buscador, filtros) y editor en pantalla aparte; papelera 30 días; borradores;
+  duplicar; programar envío; autocompletar canción desde el link de Spotify; descargar copia.
+- Requiere ejecutar panel.sql en Supabase (sin eso el panel funciona como antes, sin papelera/borradores/programar).

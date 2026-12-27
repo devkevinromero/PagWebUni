@@ -698,3 +698,68 @@ iframe#viewer.cargando {
 .sin-conexion { bottom: auto; top: 14px; background: #f4eee3; color: #7a6a52; border-color: #e6dcc8; font-weight: 500; }
 .sin-conexion.visible { transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .aviso-flotante { transition: opacity 0.2s; } }
+
+/* ===================================================
+   Panel de administrar nuevo: lista primero, editor aparte
+   =================================================== */
+.vista-adm { display: flex; flex-direction: column; gap: 12px; }
+.vista-adm.entra { animation: subir 0.35s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+.admin-cab { display: flex; align-items: center; gap: 8px; }
+.admin-cab h2 { flex: 1; margin: 0; text-align: left; font-size: 30px; }
+.admin-cab .pill.suave { margin-left: 0; }
+.admin-cab .volver { padding-left: 6px; color: var(--morado); font-weight: bold; }
+#v-carta .admin-cab, #v-cancion .admin-cab { flex-direction: row-reverse; justify-content: flex-end; }
+#v-carta .admin-cab h2, #v-cancion .admin-cab h2 { text-align: left; }
+
+.resumen { display: flex; flex-wrap: wrap; gap: 8px; }
+.tile { flex: 1 1 90px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 8px; border-radius: 14px; border: 1px solid var(--borde); background: var(--papel);
+  font-family: inherit; color: var(--suave); text-align: center; }
+.tile b { font-family: 'Dancing Script', cursive; font-size: 28px; line-height: 1; color: var(--texto); font-weight: 600; }
+.tile span { font-size: 12px; }
+.tile.clic { cursor: pointer; background: var(--morado-pastel); border-color: #d6c4ee; }
+.tile.clic b { color: #4a2f72; }
+.tile.clic:active { transform: scale(0.97); }
+
+.tabs .pill { padding: 7px 14px; }
+.cuenta { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--morado); color: #fff; font-size: 11px; line-height: 18px; }
+.cuenta.hidden { display: none; }
+
+.barra { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.barra input[type=search] { flex: 1; min-width: 0; }
+.barra .ayuda.grande { flex: 1; font-size: 12.5px; }
+.barra .btn { white-space: nowrap; }
+.filtros-adm { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.filtros-adm::-webkit-scrollbar { display: none; }
+.chip-f { flex: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--borde); background: var(--papel);
+  color: var(--suave); font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.chip-f.activa { background: var(--morado-pastel); border-color: #d6c4ee; color: #4a2f72; font-weight: bold; }
+
+.lista-admin li .nombre { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.lista-admin li .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.lista-admin li.vacio { justify-content: center; color: #8a7f70; border-bottom: 0; padding: 18px 4px; }
+.chip.est { background: var(--neutro-activo); color: #6b6256; }
+.chip.est-prog { background: #fff1d6; color: #7a5a14; }
+.chip.est-sin { background: #fde4e4; color: #9c3a3a; }
+.chip.est-borrador { background: #e8e8e8; color: #555; }
+.ico { overflow: hidden; white-space: nowrap; flex: none; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid var(--borde); background: var(--papel); color: var(--morado); cursor: pointer; }
+.ico .material-icons { font-size: 19px; max-width: 24px; overflow: hidden; }
+.ico:active { transform: scale(0.92); }
+.ico:hover { background: #f6f0e6; }
+
+.sub { margin: 0 0 6px; font-size: 16px; font-weight: bold; }
+.estado { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 14px;
+  background: #faf6ee; border: 1px dashed var(--borde); }
+.estado label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--suave); }
+.spotify-info { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px;
+  background: #f1f8f2; border: 1px solid #cfe6d2; font-size: 13px; color: #2e5d34; }
+.spotify-info img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
+.spotify-info img.hidden { display: none; }
+#lista-msg { margin: -4px 0 0; }
+#sec-cartas, #sec-canciones, #sec-papelera, #sec-mas { padding: 14px; }
+@media (prefers-reduced-motion: reduce) { .vista-adm.entra { animation: none; } }
+.tabs { gap: 6px; }
+.tabs .pill { padding: 6px 11px; font-size: 13px; }
+#lista-msg:empty, #mas-msg:empty { display: none; }
