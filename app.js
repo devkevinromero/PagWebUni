@@ -995,14 +995,15 @@ function hayCambio(p) {
   const propio = p.new && p.new.creado_por && p.new.creado_por === miId;
   if (tabla === "canciones") {
     portafolioHtml = null; // se vuelve a armar la próxima vez que se abra
-    if (p.eventType === "INSERT" && !propio)
+    if (p.eventType === "INSERT" && !propio && !(p.new && p.new.es_borrador))
       mostrarAvisoVivo("Hay una canción nueva ♡", () => (location.hash = "#portafolio") && route());
   }
   clearTimeout(timerVivo);
   timerVivo = setTimeout(async () => {
     if (tabla === "cartas") {
+      if (propio && p.new.es_borrador) return; // mi borrador automático: nada que avisar
       await cargarCartas();
-      if (p.eventType === "INSERT" && !propio) mostrarAvisoVivo("Llegó una carta nueva ♡");
+      if (p.eventType === "INSERT" && !propio && !(p.new && p.new.es_borrador)) mostrarAvisoVivo("Llegó una carta nueva ♡");
     }
   }, 500);
 }
@@ -1040,6 +1041,8 @@ function mostrarLogin(mensaje = "") {
   cache.clear();
   portafolioHtml = null;
   alternarMenu(false);
+  panelAbierto = false;
+  recordarPanel();
   ocultarOverlay($("admin"));
   const venia = !document.body.classList.contains("bloqueado");
   clearTimeout(timerBloqueo);
@@ -1086,6 +1089,7 @@ async function entrar(session) {
     history.replaceState(null, "", location.pathname + location.search + "#portafolio");
   }
   route();
+  if (recarga) await restaurarPanel();
 }
 
 async function cerrarSesion() {
@@ -1182,6 +1186,47 @@ function mostrarVista(nombre) {
   contarPalabras();
   $("admin").scrollTop = 0;
   actualizarPreview();
+  recordarPanel();
+  if (nombre === "inicio" && listaSucia) {
+    listaSucia = false;
+    refrescarAdmin();
+  }
+}
+
+/* ---------- el panel recuerda dónde estabas si recargas la página ---------- */
+
+let panelAbierto = false;
+function recordarPanel() {
+  try {
+    if (!panelAbierto) return sessionStorage.removeItem("panel_estado");
+    const v = vistaActual();
+    sessionStorage.setItem(
+      "panel_estado",
+      JSON.stringify({
+        vista: v,
+        tab: tabAdmin,
+        id: v === "carta" ? editId : v === "cancion" ? editCancionId : null,
+      }),
+    );
+  } catch (e) {}
+}
+
+async function restaurarPanel() {
+  let est = null;
+  try {
+    est = JSON.parse(sessionStorage.getItem("panel_estado") || "null");
+  } catch (e) {}
+  if (!est) return;
+  await abrirAdmin();
+  if (["cartas", "canciones", "papelera", "mas"].includes(est.tab)) mostrarTab(est.tab);
+  if (est.vista === "carta") {
+    if (est.id) await editar(est.id);
+    else nuevaCarta();
+  } else if (est.vista === "cancion") {
+    if (est.id) await editarCancion(est.id);
+    else nuevaCancion();
+  }
+  recordarPanel();
 }
 
 function vistaActual() {
@@ -1190,6 +1235,7 @@ function vistaActual() {
 
 function mostrarTab(nombre) {
   tabAdmin = nombre;
+  recordarPanel();
   ["cartas", "canciones", "papelera", "mas"].forEach((t) => {
     $("sec-" + t).classList.toggle("hidden", t !== nombre);
     $("tab-" + t).classList.toggle("activa", t === nombre);
@@ -1203,6 +1249,7 @@ function actualizarExtras() {
 }
 
 async function abrirAdmin() {
+  panelAbierto = true;
   limpiarFormulario();
   limpiarCancion();
   msgAdmin("");
@@ -1214,7 +1261,20 @@ async function abrirAdmin() {
   actualizarExtras();
   renderTodoAdmin();
   mostrarOverlay($("admin"));
+  recordarPanel();
   await refrescarAdmin();
+}
+
+async function volverAlInicio() {
+  await guardarYa(); // lo escrito pasa a Borradores antes de salir
+  mostrarVista("inicio");
+}
+
+async function cerrarPanel() {
+  await guardarYa();
+  panelAbierto = false;
+  recordarPanel();
+  ocultarOverlay($("admin"));
 }
 
 async function refrescarAdmin() {
@@ -1427,6 +1487,121 @@ function guardarBorrador() {
       escribirLS(BORRADOR_CANCION, hay ? d : null);
     }
   }, 500);
+  programarAutoguardado();
+}
+
+/* ---------- panel: lo que no guardes pasa solo a Borradores (en el servidor) ---------- */
+
+const nuevaAuto = { a: false, c: false }; // true = la fila la creó el guardado automático
+const enVuelo = { a: null, c: null }; // promesa del guardado en curso
+const repetir = { a: false, c: false };
+let listaSucia = false;
+let timerAuto = null;
+
+function filaAutoCarta() {
+  const d = camposCarta();
+  const esTexto = d.modo === "texto";
+  if (esTexto ? !d.texto.trim() : !d.html.trim()) return null;
+  return {
+    modo: d.modo,
+    categoria: d.categoria,
+    fecha: d.fecha || hoyISO(),
+    etiqueta: d.etiqueta.trim() || null,
+    fecha_mostrar: esTexto ? d.fecha_mostrar.trim() || null : null,
+    texto: esTexto ? d.texto.trim() : null,
+    despedida: esTexto ? d.despedida.trim() || null : null,
+    base_url: esTexto ? null : d.base.trim() || null,
+    html: esTexto ? null : d.html,
+    es_borrador: true,
+    publicar_en: null,
+  };
+}
+
+function filaAutoCancion() {
+  const d = camposCancion();
+  if (!d.titulo.trim() && !d.url.trim() && !d.descripcion.trim()) return null;
+  return {
+    categoria: d.categoria,
+    titulo: d.titulo.trim() || "Sin título",
+    url: d.url.trim(),
+    descripcion: d.descripcion.trim() || null,
+    es_borrador: true,
+    publicar_en: null,
+  };
+}
+
+// guarda lo que hay escrito como borrador; solo toca filas nuevas o que ya sean borradores
+async function autoguardar(p) {
+  if (!tieneExtras || !sb) return;
+  const esA = p === "a";
+  if (vistaActual() !== (esA ? "carta" : "cancion")) return;
+  if (enVuelo[p]) {
+    repetir[p] = true;
+    return enVuelo[p];
+  }
+  const id = esA ? editId : editCancionId;
+  if (id && !nuevaAuto[p] && estadoInicial[p] !== "borrador") return; // publicada o programada: no se toca
+  const fila = esA ? filaAutoCarta() : filaAutoCancion();
+  if (!fila) return;
+  const tabla = esA ? "cartas" : "canciones";
+  enVuelo[p] = (async () => {
+    try {
+      let r;
+      if (id) r = await sb.from(tabla).update(fila).eq("id", id).select("id");
+      else {
+        if (!esA) fila.orden = canciones.reduce((m, c) => Math.max(m, c.orden || 0), 0) + 1;
+        r = await sb.from(tabla).insert(fila).select("id");
+      }
+      if (r.error || !r.data || !r.data.length) return;
+      if (!id) {
+        // tras el await el usuario pudo cambiar de pantalla: solo se adopta si sigue siendo el mismo formulario
+        if (esA) editId = r.data[0].id;
+        else editCancionId = r.data[0].id;
+        nuevaAuto[p] = true;
+        estadoInicial[p] = "borrador";
+        escribirLS(esA ? BORRADOR_CARTA : BORRADOR_CANCION, null);
+        if (esA) textoBotonCarta();
+        else textoBotonCancion();
+        recordarPanel(); // si recargas, vuelves a este borrador
+      }
+      if (esA) cache.delete(editId);
+      listaSucia = true;
+      (esA ? msgAdmin : msgCancion)("Guardado en Borradores ✓");
+    } catch (e) {
+      console.warn("Autoguardado:", e);
+    }
+  })();
+  await enVuelo[p];
+  enVuelo[p] = null;
+  if (repetir[p]) {
+    repetir[p] = false;
+    await autoguardar(p);
+  }
+}
+
+function programarAutoguardado() {
+  clearTimeout(timerAuto);
+  timerAuto = setTimeout(() => {
+    autoguardar("a");
+    autoguardar("c");
+  }, 2500);
+}
+
+// guarda ya (al salir del editor o de la página)
+async function guardarYa() {
+  clearTimeout(timerAuto);
+  await Promise.all([autoguardar("a"), autoguardar("c")]);
+}
+
+// descarta el borrador que creó el guardado automático (botón Limpiar)
+function descartarAuto(p, id) {
+  if (!id || !nuevaAuto[p]) return;
+  sb.from(p === "a" ? "cartas" : "canciones")
+    .update({ borrada_en: new Date().toISOString() })
+    .eq("id", id)
+    .then(() => {
+      listaSucia = true;
+    });
 }
 
 /* ---------- panel: estado (publicar ahora / borrador / programar) ---------- */
@@ -1520,6 +1695,8 @@ function pintarSeg(idSelect) {
 
 function limpiarFormulario() {
   editId = null;
+  nuevaAuto.a = false;
+  repetir.a = false;
   $("admin-form").reset();
   $("a-categoria").value = categoriaPorDefecto();
   aplicarModo();
@@ -1690,7 +1867,9 @@ async function guardar(e) {
   forzarBorrador.a = false;
   const modo = $("a-modo").value;
   const esTexto = modo === "texto";
-  const eraNueva = !editId;
+  clearTimeout(timerAuto);
+  if (enVuelo.a) await enVuelo.a;
+  const eraNueva = !editId || nuevaAuto.a;
 
   const fila = {
     modo,
@@ -1758,6 +1937,8 @@ function msgCancion(texto, esError = false) {
 
 function limpiarCancion() {
   editCancionId = null;
+  nuevaAuto.c = false;
+  repetir.c = false;
   $("cancion-form").reset();
   $("c-categoria").value = categoriaPorDefecto();
   $("c-spotify").classList.add("hidden");
@@ -1939,7 +2120,9 @@ async function guardarCancion(e) {
   e.preventDefault();
   const comoBorrador = forzarBorrador.c;
   forzarBorrador.c = false;
-  const eraNueva = !editCancionId;
+  clearTimeout(timerAuto);
+  if (enVuelo.c) await enVuelo.c;
+  const eraNueva = !editCancionId || nuevaAuto.c;
   const fila = {
     categoria: $("c-categoria").value,
     titulo: $("c-titulo").value.trim(),
@@ -1957,6 +2140,7 @@ async function guardarCancion(e) {
   let fallo = false;
 
   if (editCancionId) {
+    if (nuevaAuto.c) fila.orden = canciones.reduce((m, c) => Math.max(m, c.orden || 0), 0) + 1;
     const { data, error } = await sb
       .from("canciones")
       .update(fila)
@@ -2422,13 +2606,17 @@ function conectarEventos() {
   });
 
   window.addEventListener("hashchange", route);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") guardarYa();
+  });
+  window.addEventListener("pagehide", guardarYa);
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     alternarMenu(false);
     // dentro de un editor, Escape vuelve a la lista; en la lista, cierra el panel
-    if (!$("admin").classList.contains("hidden") && vistaActual() !== "inicio") mostrarVista("inicio");
-    else ocultarOverlay($("admin"));
+    if (!$("admin").classList.contains("hidden") && vistaActual() !== "inicio") volverAlInicio();
+    else cerrarPanel();
   });
 
   $("login-form").addEventListener("submit", async (e) => {
@@ -2457,9 +2645,9 @@ function conectarEventos() {
   ["cartas", "canciones", "papelera", "mas"].forEach((t) =>
     $("tab-" + t).addEventListener("click", () => mostrarTab(t)),
   );
-  $("a-cerrar").addEventListener("click", () => ocultarOverlay($("admin")));
+  $("a-cerrar").addEventListener("click", cerrarPanel);
   document.querySelectorAll("[data-volver]").forEach((b) =>
-    b.addEventListener("click", () => mostrarVista("inicio")),
+    b.addEventListener("click", volverAlInicio),
   );
   $("nueva-carta").addEventListener("click", nuevaCarta);
   $("nueva-cancion").addEventListener("click", nuevaCancion);
@@ -2533,6 +2721,8 @@ function conectarEventos() {
   $("a-modo").addEventListener("change", aplicarModo);
   $("admin-form").addEventListener("submit", guardar);
   $("a-limpiar").addEventListener("click", () => {
+    clearTimeout(timerAuto);
+    descartarAuto("a", editId);
     limpiarFormulario();
     $("a-fecha").value = hoyISO();
     pintarSeg("a-categoria");
@@ -2558,6 +2748,8 @@ function conectarEventos() {
   // canciones
   $("cancion-form").addEventListener("submit", guardarCancion);
   $("c-limpiar").addEventListener("click", () => {
+    clearTimeout(timerAuto);
+    descartarAuto("c", editCancionId);
     limpiarCancion();
     pintarSeg("c-categoria");
     escribirLS(BORRADOR_CANCION, null);
