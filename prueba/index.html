@@ -20,7 +20,7 @@
       href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=panel2" />
+    <link rel="stylesheet" href="style.css?v=panel3" />
   </head>
   <body class="bloqueado">
     <!-- INICIO DE SESIÓN -->
@@ -203,7 +203,11 @@
               <div class="campo">
                 <div class="rotulo-fila">
                   <label for="a-texto" class="rotulo">Carta</label>
-                  <button type="button" class="fmt" id="a-negrilla" title="Negrilla: selecciona una frase y toca"><b>B</b></button>
+                  <span class="fmts">
+                    <button type="button" class="fmt" id="a-negrilla" title="Negrilla: selecciona una frase y toca"><b>B</b></button>
+                    <button type="button" class="fmt" id="a-foto" title="Insertar una foto"><span class="material-icons">add_photo_alternate</span></button>
+                    <input type="file" id="a-foto-archivo" accept="image/*" class="hidden" />
+                  </span>
                 </div>
                 <textarea id="a-texto" rows="11" placeholder="Escribe aquí…"></textarea>
                 <div class="pie-campo">
@@ -366,6 +370,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=panel2"></script>
+    <script src="app.js?v=panel3"></script>
   </body>
 </html>

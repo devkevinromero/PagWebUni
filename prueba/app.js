@@ -80,6 +80,7 @@ img {
   display: block;
   margin: 12px auto;
 }
+.Text img { border-radius: 14px; }
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -1121,6 +1122,8 @@ let tieneExtras = false; // true cuando ya se ejecutó panel.sql (papelera, borr
 let todasCartas = []; // todas las filas que ve esta cuenta (incluye borradores y papelera)
 let todasCanciones = [];
 let leidasPorOtra = null; // Set con los id de cartas que ya abrió la otra persona (null = sin datos)
+let leidasPorMi = new Set(); // cartas que abrí yo (el admin)
+let cuandoLeyo = new Map(); // id de carta -> fecha en que la abrió la otra persona
 let tabAdmin = "cartas";
 let filtroCartas = "todas";
 
@@ -1228,13 +1231,20 @@ async function vaciarVieja() {
 
 async function cargarLecturas() {
   leidasPorOtra = null;
+  leidasPorMi = new Set();
+  cuandoLeyo = new Map();
   if (!isAdmin) return;
   try {
-    const { data, error } = await sb.from("lecturas").select("carta_id, email");
+    const { data, error } = await sb.from("lecturas").select("carta_id, email, primera");
     if (error || !data) return;
-    leidasPorOtra = new Set(
-      data.filter((r) => (r.email || "").toLowerCase() !== ADMIN_EMAIL.toLowerCase()).map((r) => r.carta_id),
-    );
+    const esMia = (r) => (r.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    leidasPorMi = new Set(data.filter(esMia).map((r) => r.carta_id));
+    const otras = data.filter((r) => !esMia(r));
+    leidasPorOtra = new Set(otras.map((r) => r.carta_id));
+    otras.forEach((r) => {
+      const antes = cuandoLeyo.get(r.carta_id);
+      if (!antes || (r.primera && r.primera < antes)) cuandoLeyo.set(r.carta_id, r.primera);
+    });
   } catch {}
 }
 
@@ -1523,6 +1533,17 @@ function chipsDe(item) {
   return h;
 }
 
+// quién ya abrió la carta: la otra persona si es "para ella"; yo si es "para él"
+function chipLectura(c, sin) {
+  if (!leidasPorOtra || estadoDe(c) !== "publicada") return "";
+  if (claveCategoria(c) === "ella") {
+    if (sin.has(c.id)) return `<span class="chip est est-sin">Sin abrir por ${NOMBRE_OTRA}</span>`;
+    const cuando = cuandoLeyo.get(c.id);
+    return `<span class="chip est est-ok">${NOMBRE_OTRA} la abrió${cuando ? " · " + esc(fechaHora(cuando)) : ""}</span>`;
+  }
+  return leidasPorMi.has(c.id) ? "" : `<span class="chip est est-sin">Tú no la has abierto</span>`;
+}
+
 function renderListaAdmin() {
   const ul = $("admin-lista");
   if (!ul) return;
@@ -1553,7 +1574,7 @@ function renderListaAdmin() {
     nombre.textContent = etiquetaDe(c);
     const chips = document.createElement("span");
     chips.className = "chips";
-    chips.innerHTML = chipsDe(c) + (sin.has(c.id) ? `<span class="chip est est-sin">Sin abrir</span>` : "");
+    chips.innerHTML = chipsDe(c) + chipLectura(c, sin);
     txt.append(nombre, chips);
     const acciones = document.createElement("span");
     acciones.className = "acciones";
@@ -2127,6 +2148,64 @@ function deshacerDescripcion() {
 }
 
 // Envuelve el texto seleccionado con una marca (** o __)
+// reduce la foto (máx. 1600 px, JPG) para ahorrar espacio y que cargue rápido
+async function reducirImagen(file, max = 1600) {
+  let origen, ancho, alto;
+  try {
+    origen = await createImageBitmap(file, { imageOrientation: "from-image" });
+    ancho = origen.width;
+    alto = origen.height;
+  } catch {
+    origen = await new Promise((ok, no) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = no;
+      i.src = URL.createObjectURL(file);
+    });
+    ancho = origen.naturalWidth;
+    alto = origen.naturalHeight;
+  }
+  const k = Math.min(1, max / Math.max(ancho, alto));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(ancho * k));
+  c.height = Math.max(1, Math.round(alto * k));
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(origen, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+}
+
+async function subirFoto(file) {
+  if (!file) return;
+  const btn = $("a-foto");
+  btn.disabled = true;
+  msgAdmin("Subiendo foto…");
+  try {
+    const blob = await reducirImagen(file);
+    if (!blob) throw new Error("imagen");
+    const ruta = `${miId}/${crypto.randomUUID()}.jpg`;
+    const { error } = await sb.storage.from("fotos").upload(ruta, blob, { contentType: "image/jpeg" });
+    if (error) throw error;
+    const { data } = sb.storage.from("fotos").getPublicUrl(ruta);
+    const t = $("a-texto");
+    const pos = t.selectionStart ?? t.value.length;
+    const antes = t.value.slice(0, pos);
+    const despues = t.value.slice(pos);
+    const ins = `${antes && !antes.endsWith("\n") ? "\n" : ""}![](${data.publicUrl})\n`;
+    t.value = antes + ins + despues;
+    t.setSelectionRange(antes.length + ins.length, antes.length + ins.length);
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    msgAdmin("Foto agregada ✓ Mírala en la vista previa.");
+  } catch (e) {
+    console.error(e);
+    msgAdmin("No se pudo subir la foto. ¿Ya ejecutaste fotos.sql? (máx. 5 MB, JPG/PNG/WebP)", true);
+  } finally {
+    btn.disabled = false;
+    $("a-foto-archivo").value = "";
+  }
+}
+
 function envolverEnCarta(marca) {
   const t = $("a-texto");
   const { selectionStart: s, selectionEnd: e, value: v } = t;
@@ -2319,6 +2398,8 @@ function conectarEventos() {
     }),
   );
   $("a-negrilla").addEventListener("click", () => envolverEnCarta("**"));
+  $("a-foto").addEventListener("click", () => $("a-foto-archivo").click());
+  $("a-foto-archivo").addEventListener("change", (e) => subirFoto(e.target.files[0]));
   $("a-texto").addEventListener("input", contarPalabras);
   $("c-url").addEventListener("input", () => detectarSpotify());
   $("c-url").addEventListener("change", () => detectarSpotify());

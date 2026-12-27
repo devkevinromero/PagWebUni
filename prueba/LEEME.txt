@@ -16,3 +16,8 @@ PANEL DE ADMINISTRAR NUEVO (27 dic 2026)
 EDITOR SIMPLIFICADO (27 dic 2026)
 - Carta: Para quién (2 botones) · texto · despedida · fecha. Etiqueta, fecha mostrada y tipo HTML están en "Más opciones".
 - Botón principal "Publicar"; secundarios "Guardar borrador" y "Programar…".
+
+27 dic 2026 (2)
+- Efecto cristal: menú, botón del menú, avisos, píldora del corazón y encabezado fijo del panel (solo si el navegador lo permite).
+- Fotos propias en las cartas: botón de foto en el editor (requiere fotos.sql).
+- "Sin abrir": ahora dice quién abrió cada carta y cuándo (requiere lecturas-arreglo.sql una vez).
