@@ -844,3 +844,11 @@ iframe#viewer.cargando {
     backdrop-filter: blur(14px) saturate(1.2);
   }
 }
+
+/* ---------- ayuda para escribir la descripción con IA ---------- */
+.ayuda-ia { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;
+  border-radius: 14px; background: #faf6ee; border: 1px dashed var(--borde); font-size: 12.5px; color: var(--suave); }
+.ayuda-ia span:first-child { flex: 1; line-height: 1.4; }
+.ayuda-ia .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; white-space: nowrap; }
+.ayuda-ia .btn .material-icons { font-size: 17px; max-width: 20px; overflow: hidden; }
+.ayuda-ia .btn.copiado { background: #e3f3e5; border-color: #bfe0c4; color: #2e6a36; }

@@ -20,7 +20,7 @@
       href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="../style.css?v=20261227" />
+    <link rel="stylesheet" href="../style.css?v=20261227b" />
   </head>
   <body class="bloqueado">
     <!-- INICIO DE SESIÓN -->
@@ -322,6 +322,12 @@
               Título (Enter = salto de línea)
               <textarea id="c-titulo" rows="2" placeholder="ej. Fix you - Coldplay"></textarea>
             </label>
+            <div class="ayuda-ia">
+              <span>¿No sabes qué escribir? Copia este prompt, pégalo en tu IA y trae aquí el resultado.</span>
+              <button type="button" class="btn secundario" id="c-prompt">
+                <span class="material-icons">content_copy</span><span class="t">Copiar prompt</span>
+              </button>
+            </div>
             <div class="campo">
               <div class="rotulo-fila">
                 <label for="c-desc" class="rotulo">Descripción</label>
@@ -369,6 +375,6 @@
       </div>
     </div>
     <script src="muestra.js"></script>
-    <script src="../app.js?v=20261227"></script>
+    <script src="../app.js?v=20261227b"></script>
   </body>
 </html>

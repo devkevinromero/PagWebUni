@@ -1978,6 +1978,73 @@ async function guardarCancion(e) {
   refrescarPortafolio();
 }
 
+/* ---------- panel: prompt para que una IA escriba el significado de la canción ---------- */
+
+const PROMPT_CANCION = `Actúa como redactor de fichas musicales. Escribe el significado de la canción "[NOMBRE DE LA CANCIÓN]" de [ARTISTA / BANDA] en un solo párrafo claro, fluido y natural, en español neutro.
+
+Reglas de estilo (mantén esta base en todos los mensajes siguientes de este chat, salvo que te pida cambiar algo):
+- Comienza presentando la canción, el artista, el tono o género y su idea central.
+- Haz una lectura interpretativa y ligeramente poética, pero fácil de entender a la primera; evita palabras rebuscadas, difíciles o demasiado académicas (usa términos expresivos puntuales como "desasosiego", "oda", "ancla emocional" o "refugio" solo si ayudan a entender).
+- Apóyate en 1 o 2 frases o versos cortos reales de la canción entre comillas para explicar qué simbolizan en la vida real (obstáculos, escape, nostalgia, confianza, familia, etc.).
+- Cierra con el mensaje de fondo o la esencia final de la canción, sin cursilería ni tono solemne exagerado.
+- Si el enfoque no encaja con lo que busco, espera mis correcciones y reescribe el párrafo conservando estas reglas.
+- Máximo 150 palabras`;
+
+// arma el prompt con el nombre y el artista que ya están en el título ("Fix you - Coldplay")
+function promptDeCancion() {
+  const linea = ($("c-titulo").value.split("\n")[0] || "").trim();
+  let nombre = "";
+  let artista = "";
+  const m = linea.match(/^(.*?)\s+[-–—]\s+(.+)$/);
+  if (m) {
+    nombre = m[1].trim();
+    artista = m[2].trim();
+  } else nombre = linea;
+  return PROMPT_CANCION.replace("[NOMBRE DE LA CANCIÓN]", nombre || "[NOMBRE DE LA CANCIÓN]").replace(
+    "[ARTISTA / BANDA]",
+    artista || "[ARTISTA / BANDA]",
+  );
+}
+
+async function copiarTexto(texto) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const t = document.createElement("textarea");
+    t.value = texto;
+    t.setAttribute("readonly", "");
+    t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(t);
+    t.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {}
+    t.remove();
+    return ok;
+  }
+}
+
+async function copiarPrompt() {
+  const btn = $("c-prompt");
+  const ok = await copiarTexto(promptDeCancion());
+  if (!ok) return msgCancion("No se pudo copiar. Prueba de nuevo.", true);
+  const sinTitulo = !$("c-titulo").value.trim();
+  msgCancion(
+    sinTitulo
+      ? "Prompt copiado ✓ Cambia [NOMBRE DE LA CANCIÓN] y [ARTISTA / BANDA] antes de usarlo."
+      : "Prompt copiado ✓ Pégalo en tu IA y luego pega aquí la descripción.",
+  );
+  const txt = btn.querySelector(".t");
+  txt.textContent = "¡Copiado!";
+  btn.classList.add("copiado");
+  setTimeout(() => {
+    txt.textContent = "Copiar prompt";
+    btn.classList.remove("copiado");
+  }, 2500);
+}
+
 /* ---------- panel: autocompletar desde el link de Spotify ---------- */
 
 let timerSpotify = null;
@@ -2401,6 +2468,7 @@ function conectarEventos() {
   $("a-foto").addEventListener("click", () => $("a-foto-archivo").click());
   $("a-foto-archivo").addEventListener("change", (e) => subirFoto(e.target.files[0]));
   $("a-texto").addEventListener("input", contarPalabras);
+  $("c-prompt").addEventListener("click", copiarPrompt);
   $("c-url").addEventListener("input", () => detectarSpotify());
   $("c-url").addEventListener("change", () => detectarSpotify());
   iframe.addEventListener("load", visorListo);
