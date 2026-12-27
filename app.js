@@ -1058,6 +1058,7 @@ function mostrarLogin(mensaje = "") {
   else bloquear();
 }
 
+let yaEntro = false; // solo la primera entrada de esta carga puede conservar la ventana
 async function entrar(session) {
   sincronizarReloj(); // ajusta el contador con la hora del servidor
   miId = session.user.id;
@@ -1073,8 +1074,17 @@ async function entrar(session) {
   escucharCambios();
   document.body.classList.remove("bloqueado"); // el sitio aparece detrás...
   ocultarOverlay($("login")); // ...mientras la pantalla de inicio se desvanece
-  // siempre se empieza en el portafolio (sin añadir un paso extra al historial)
-  history.replaceState(null, "", location.pathname + location.search + "#portafolio");
+  // al abrir la página se empieza en el portafolio (sin añadir un paso extra
+  // al historial); pero si solo se recarga, se queda en la ventana actual
+  let recarga = false;
+  try {
+    const nav = performance.getEntriesByType("navigation")[0];
+    recarga = !!nav && nav.type === "reload" && !yaEntro;
+  } catch (e) {}
+  yaEntro = true;
+  if (!recarga || !location.hash) {
+    history.replaceState(null, "", location.pathname + location.search + "#portafolio");
+  }
   route();
 }
 
