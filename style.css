@@ -14,6 +14,7 @@
 /* —— reset & layout ——————————————————— */
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 html, body {
   height: 100%;
@@ -556,10 +557,27 @@ body:not(.bloqueado) .menu-toggle {
 
 /* el visor se funde al cambiar de página */
 iframe#viewer {
-  transition: opacity 0.22s ease;
+  transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 iframe#viewer.cargando {
   opacity: 0;
+  transform: translateY(10px);
+}
+
+/* barra fina de progreso de lectura */
+#progreso {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 997;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, #c9a7e8, #9cc4ee);
+  border-radius: 0 3px 3px 0;
+  transition: transform 0.12s linear;
+  pointer-events: none;
 }
 
 /* dentro del panel de administración */
@@ -595,4 +613,234 @@ iframe#viewer.cargando {
 }
 .menu-item.cat-el .material-icons.latido {
   color: #4f8fd1;
+}
+
+
+/* ===================================================
+   Reacción con corazón en las cartas
+   =================================================== */
+.reaccion {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 996;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 5px 6px;
+  border-radius: 999px;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  box-shadow: 0 4px 18px rgba(120, 95, 60, 0.16);
+  opacity: 0;
+  transform: translate(-50%, 24px);
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.34, 1.3, 0.5, 1);
+}
+.reaccion.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.reaccion-btn {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--suave);
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s;
+}
+.reaccion-btn:hover { background: #f6f0e6; }
+.reaccion-btn.activa { background: var(--morado-pastel); color: #4a2f72; font-weight: bold; }
+.reaccion-corazon { font-size: 18px; line-height: 1; }
+.reaccion-btn.activa .reaccion-corazon { color: #b86fd6; }
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+.reaccion-btn.pop .reaccion-corazon { animation: pop 0.5s cubic-bezier(0.34, 1.6, 0.5, 1); }
+.reaccion-otro {
+  display: none;
+  padding-right: 12px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  color: var(--suave);
+  white-space: nowrap;
+}
+.reaccion-otro.hay { display: block; animation: aparecerR 0.4s ease both; }
+@keyframes aparecerR { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .reaccion { transition: opacity 0.2s; }
+}
+
+/* ---------- avisos flotantes: cambios en vivo / sin conexión ---------- */
+.aviso-flotante {
+  position: fixed; left: 50%; bottom: 18px; z-index: 40;
+  transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+  max-width: 92vw; padding: 9px 16px; border-radius: 999px;
+  border: 1px solid var(--morado-pastel, #e9ddf7);
+  background: rgba(255, 255, 255, 0.95); color: #5a3d86;
+  font: 600 13px/1.2 inherit; font-family: inherit;
+  box-shadow: 0 6px 18px rgba(90, 61, 134, 0.18);
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.aviso-flotante.visible { opacity: 1; transform: translate(-50%, 0); }
+.aviso-vivo.visible { pointer-events: auto; cursor: pointer; }
+.sin-conexion { bottom: auto; top: 14px; background: #f4eee3; color: #7a6a52; border-color: #e6dcc8; font-weight: 500; }
+.sin-conexion.visible { transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .aviso-flotante { transition: opacity 0.2s; } }
+
+/* ===================================================
+   Panel de administrar nuevo: lista primero, editor aparte
+   =================================================== */
+.vista-adm { display: flex; flex-direction: column; gap: 12px; }
+.vista-adm.entra { animation: subir 0.35s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+.admin-cab { display: flex; align-items: center; gap: 8px; }
+.admin-cab h2 { flex: 1; margin: 0; text-align: left; font-size: 30px; }
+.admin-cab .pill.suave { margin-left: 0; }
+.admin-cab .volver { padding-left: 6px; color: var(--morado); font-weight: bold; }
+#v-carta .admin-cab, #v-cancion .admin-cab { flex-direction: row-reverse; justify-content: flex-end; }
+#v-carta .admin-cab h2, #v-cancion .admin-cab h2 { text-align: left; }
+
+.resumen { display: flex; flex-wrap: wrap; gap: 8px; }
+.tile { flex: 1 1 90px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 8px; border-radius: 14px; border: 1px solid var(--borde); background: var(--papel);
+  font-family: inherit; color: var(--suave); text-align: center; }
+.tile b { font-family: 'Dancing Script', cursive; font-size: 28px; line-height: 1; color: var(--texto); font-weight: 600; }
+.tile span { font-size: 12px; }
+.tile.clic { cursor: pointer; background: var(--morado-pastel); border-color: #d6c4ee; }
+.tile.clic b { color: #4a2f72; }
+.tile.clic:active { transform: scale(0.97); }
+
+.tabs .pill { padding: 7px 14px; }
+.cuenta { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--morado); color: #fff; font-size: 11px; line-height: 18px; }
+.cuenta.hidden { display: none; }
+
+.barra { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.barra input[type=search] { flex: 1; min-width: 0; }
+.barra .ayuda.grande { flex: 1; font-size: 12.5px; }
+.barra .btn { white-space: nowrap; }
+.filtros-adm { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.filtros-adm::-webkit-scrollbar { display: none; }
+.chip-f { flex: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--borde); background: var(--papel);
+  color: var(--suave); font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.chip-f.activa { background: var(--morado-pastel); border-color: #d6c4ee; color: #4a2f72; font-weight: bold; }
+
+.lista-admin li .nombre { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.lista-admin li .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.lista-admin li.vacio { justify-content: center; color: #8a7f70; border-bottom: 0; padding: 18px 4px; }
+.chip.est { background: var(--neutro-activo); color: #6b6256; }
+.chip.est-prog { background: #fff1d6; color: #7a5a14; }
+.chip.est-sin { background: #fde4e4; color: #9c3a3a; }
+.chip.est-borrador { background: #e8e8e8; color: #555; }
+.ico { overflow: hidden; white-space: nowrap; flex: none; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid var(--borde); background: var(--papel); color: var(--morado); cursor: pointer; }
+.ico .material-icons { font-size: 19px; max-width: 24px; overflow: hidden; }
+.ico:active { transform: scale(0.92); }
+.ico:hover { background: #f6f0e6; }
+
+.sub { margin: 0 0 6px; font-size: 16px; font-weight: bold; }
+.estado { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 14px;
+  background: #faf6ee; border: 1px dashed var(--borde); }
+.estado label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--suave); }
+.spotify-info { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px;
+  background: #f1f8f2; border: 1px solid #cfe6d2; font-size: 13px; color: #2e5d34; }
+.spotify-info img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
+.spotify-info img.hidden { display: none; }
+#lista-msg { margin: -4px 0 0; }
+#sec-cartas, #sec-canciones, #sec-papelera, #sec-mas { padding: 14px; }
+@media (prefers-reduced-motion: reduce) { .vista-adm.entra { animation: none; } }
+.tabs { gap: 6px; }
+.tabs .pill { padding: 6px 11px; font-size: 13px; }
+#lista-msg:empty, #mas-msg:empty { display: none; }
+
+/* ---------- editor simplificado ---------- */
+.campo { display: flex; flex-direction: column; gap: 6px; }
+.rotulo { font-size: 13px; color: var(--suave); }
+.rotulo-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fmts { display: flex; gap: 6px; }
+.fmt { min-width: 34px; height: 30px; padding: 0 8px; border-radius: 10px; border: 1px solid #d6c4ee;
+  background: var(--papel); color: var(--morado); font-family: inherit; font-size: 14px; cursor: pointer; }
+.fmt:active { transform: scale(0.94); }
+.seg { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--neutro-activo); }
+.seg button { flex: 1; padding: 9px 10px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--suave); font-family: inherit; font-size: 14px; cursor: pointer; transition: background 0.25s, color 0.25s; }
+.seg button.activa { font-weight: bold; }
+.seg[data-seg$="categoria"] button[data-v="ella"].activa { background: var(--morado-pastel); color: #4a2f72; }
+.seg[data-seg$="categoria"] button[data-v="el"].activa { background: var(--azul-pastel); color: #35618f; }
+.pie-campo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  font-size: 12px; color: #8a7f70; }
+.ayuda-fmt { font-size: 12px; color: #8a7f70; text-align: right; flex: 1; line-height: 1.5; }
+.ayuda-fmt summary { cursor: pointer; }
+.mas-opc { border: 1px solid var(--borde); border-radius: 14px; padding: 4px 12px; background: #fdfaf4; }
+.mas-opc summary { cursor: pointer; color: var(--suave); font-size: 14px; padding: 8px 0; }
+.grupo-opc { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 12px; }
+.grupo-opc label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--suave); }
+.acciones-form { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.btn.grande { width: 100%; padding: 14px; font-size: 16px; }
+.secundarias { align-items: center; }
+.secundarias .btn { flex: 1; white-space: nowrap; }
+.enlace-btn { border: 0; background: none; color: #8a7f70; font-family: inherit; font-size: 13px;
+  text-decoration: underline; padding: 8px 6px; cursor: pointer; }
+
+.fmt .material-icons { font-size: 18px; vertical-align: middle; max-width: 22px; overflow: hidden; }
+.chip.est-ok { background: #e3f3e5; color: #2e6a36; }
+
+/* ===================================================
+   Efecto cristal (solo si el navegador lo permite; si no, queda el fondo normal)
+   =================================================== */
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .menu-toggle {
+    background: rgba(255, 252, 246, 0.6);
+    border-color: rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(10px) saturate(1.2);
+    backdrop-filter: blur(10px) saturate(1.2);
+    box-shadow: 0 2px 12px rgba(120, 95, 60, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  .backdrop {
+    background: rgba(70, 52, 30, 0.14);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+  .sidebar {
+    background: rgba(255, 252, 246, 0.72);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
+    border-right-color: rgba(255, 255, 255, 0.65);
+  }
+  .aviso-flotante {
+    background: rgba(255, 255, 255, 0.62);
+    border-color: rgba(255, 255, 255, 0.8);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    backdrop-filter: blur(12px) saturate(1.2);
+  }
+  .sin-conexion { background: rgba(244, 238, 227, 0.7); }
+  .reaccion {
+    background: rgba(255, 253, 249, 0.62);
+    border-color: rgba(255, 255, 255, 0.8);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    backdrop-filter: blur(12px) saturate(1.2);
+  }
+  .reaccion-btn { background: rgba(255, 255, 255, 0.55); }
+  /* encabezado del panel de administrar: queda fijo y las listas pasan difuminadas por debajo */
+  .vista-adm > .admin-cab {
+    position: sticky;
+    top: -16px;
+    z-index: 5;
+    margin: -16px -16px 0;
+    padding: 16px 16px 8px;
+    background: rgba(255, 252, 246, 0.7);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+  }
 }

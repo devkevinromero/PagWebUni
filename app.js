@@ -21,6 +21,7 @@ const CATEGORIAS = {
 
 // Diseño de las cartas en modo "solo texto": una hoja de papel sobre fondo crema
 const CSS_CARTA = `
+* { -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {
   padding: 22px 14px 56px;
@@ -79,6 +80,7 @@ img {
   display: block;
   margin: 12px auto;
 }
+.Text img { border-radius: 14px; }
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -95,6 +97,9 @@ const FUENTE_CARTA =
 
 // Diseño del portafolio de Spotify: tarjetas suaves sobre fondo crema
 const CSS_PORTAFOLIO = `
+* { -webkit-tap-highlight-color: transparent; }
+button, a { outline: none; }
+button:focus-visible, a:focus-visible { outline: 2px solid #cdb7ea; outline-offset: 2px; }
 html, body { margin: 0; }
 body {
   background: #fbf6ec;
@@ -191,6 +196,31 @@ p {
 .chip.cat-ella { background: #e9ddf7; color: #5a3d86; }
 .chip.cat-el { background: #dcebfa; color: #35618f; }
 .nueva { margin: 0 0 0 auto; }
+.cabeza { display: flex; align-items: center; gap: 14px; }
+.cabeza .titulo { flex: 1; min-width: 0; }
+.caratula {
+  width: 88px; height: 88px; flex-shrink: 0; margin: 0 0 12px; padding: 0;
+  border-radius: 14px; object-fit: cover; box-shadow: 0 2px 8px rgba(80, 60, 30, 0.2);
+  opacity: 0; transform: scale(0.92);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.caratula.cargada { opacity: 1; transform: none; }
+.caratula[hidden] { display: none; }
+.contenedor { gap: 10px; flex-wrap: wrap; }
+.escuchar {
+  padding: 9px 16px; border-radius: 999px; border: 1px solid #d6c4ee;
+  background: #f4effa; color: #4a2f72; cursor: pointer;
+  font-family: 'Courier New', Courier, monospace; font-size: 13px; font-weight: bold;
+  transition: transform 0.2s ease, background 0.25s;
+}
+.escuchar:hover { transform: scale(1.04); background: #ece2f8; }
+.escuchar:active { transform: scale(0.97); }
+.reproductor {
+  overflow: hidden; max-height: 0; opacity: 0; margin: 0;
+  transition: max-height 0.45s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.35s ease, margin 0.35s ease;
+}
+.reproductor.abierto { max-height: 170px; opacity: 1; margin: 4px 0 12px; }
+.reproductor iframe { width: 100%; height: 152px; border: 0; border-radius: 12px; display: block; }
 .filtros {
   max-width: 640px;
   margin: 14px auto 0;
@@ -211,16 +241,36 @@ p {
   cursor: pointer;
   transition: background 0.25s, color 0.25s, border-color 0.25s;
 }
-.filtro.activa { background: #eee8de; color: #111; font-weight: bold; }
-.filtro.activa.cat-ella { background: #e9ddf7; border-color: #d6c4ee; color: #4a2f72; }
-.filtro.activa.cat-el { background: #dcebfa; border-color: #b9d3ee; color: #2b4f78; }
+.filtros { position: relative; }
+.filtro { position: relative; z-index: 1; }
+.filtro.activa { color: #111; font-weight: bold; background: transparent; border-color: transparent; }
+.filtro.activa.cat-ella { color: #4a2f72; }
+.filtro.activa.cat-el { color: #2b4f78; }
+.deslizador {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  height: 0;
+  width: 0;
+  border-radius: 999px;
+  background: #eee8de;
+  border: 1px solid #d9cfbf;
+  box-sizing: border-box;
+  transition: transform 0.4s cubic-bezier(0.34, 1.4, 0.5, 1), width 0.4s cubic-bezier(0.34, 1.4, 0.5, 1), background 0.3s, border-color 0.3s;
+  pointer-events: none;
+}
+.deslizador.cat-ella { background: #e9ddf7; border-color: #d6c4ee; }
+.deslizador.cat-el { background: #dcebfa; border-color: #b9d3ee; }
 .tarjeta[hidden] { display: none; }
+.tarjeta.reaparece { animation: aparecer 0.45s cubic-bezier(0.22, 0.8, 0.3, 1) both; animation-delay: calc(var(--j, 0) * 60ms); }
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tarjeta { animation: none; transition: none; }
+  .tarjeta, .tarjeta.reaparece { animation: none; transition: none; }
+  .deslizador, .reproductor, .caratula { transition: none; }
 }
 `;
 // Diseño del contador: mismo papel crema y letra manuscrita que las cartas
@@ -261,6 +311,7 @@ let cartas = []; // [{id, fecha, etiqueta, categoria}] ordenadas por fecha
 let canciones = []; // [{id, orden, titulo}] (solo para el panel), la más nueva primero
 let isAdmin = false;
 let miId = null; // id del usuario con sesión
+let miEmail = "";
 
 // el admin toca todo; la otra cuenta solo lo que ella misma creó
 function puedeEditar(item) {
@@ -355,6 +406,27 @@ function mostrarEnVisor(html) {
 function visorListo() {
   clearTimeout(timerFallo);
   requestAnimationFrame(() => iframe.classList.remove("cargando"));
+  enlazarProgreso();
+}
+
+// barra fina arriba que avanza mientras se lee
+function enlazarProgreso() {
+  const barra = document.getElementById("progreso");
+  if (!barra) return;
+  barra.style.transform = "scaleX(0)";
+  try {
+    const w = iframe.contentWindow;
+    const d = w.document;
+    const medir = () => {
+      const alto = d.documentElement.scrollHeight - w.innerHeight;
+      const p = alto > 8 ? Math.min(1, Math.max(0, w.scrollY / alto)) : 0;
+      barra.style.transform = `scaleX(${p})`;
+    };
+    w.addEventListener("scroll", medir, { passive: true });
+    medir();
+  } catch {
+    // páginas sin acceso (por ejemplo vistas previas): no se muestra
+  }
 }
 
 /* ---------- pantallas completas con entrada / salida suave ---------- */
@@ -406,7 +478,69 @@ function formatear(t) {
     .replace(/\r?\n/g, "<br>");
 }
 
-function plantillaCarta(c) {
+
+/* ---------- sobre que se abre + carta que se escribe sola (solo modo texto) ---------- */
+// true = solo la primera vez que se abre cada carta en este dispositivo; false = siempre (para probar)
+const ANIMAR_SOLO_LA_PRIMERA_VEZ = false;
+
+const CSS_ENTRADA = `
+.sobre-previa { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 22px; background: #f4eee3; cursor: pointer;
+  transition: opacity 0.7s ease; }
+.sobre-previa.fuera { opacity: 0; pointer-events: none; }
+.sobre-previa p { margin: 0; font-family: 'Dancing Script', cursive; font-size: 22px; color: #8a7f70;
+  transition: opacity 0.3s; animation: latir 2.4s ease-in-out infinite; }
+.sobre-previa.abierto p { opacity: 0; animation: none; }
+.sobre { position: relative; width: min(250px, 68vw); aspect-ratio: 1.5; border-radius: 8px;
+  background: #e6dcc8; box-shadow: 0 10px 28px rgba(120, 95, 60, 0.2); }
+.sobre .papel { position: absolute; left: 7%; right: 7%; top: 7%; bottom: 10%; background: #fffdf9;
+  border-radius: 4px; transition: transform 0.8s cubic-bezier(0.3, 0.7, 0.3, 1) 0.4s; }
+.sobre .frente { position: absolute; inset: 0; border-radius: 8px;
+  background: linear-gradient(to top right, #efe6d4 49.5%, transparent 50%),
+              linear-gradient(to top left, #ebe1cd 49.5%, transparent 50%); }
+.sobre .solapa { position: absolute; left: 0; right: 0; top: 0; height: 58%; background: #e0d4bd;
+  clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; z-index: 2;
+  transition: transform 0.6s ease, z-index 0s 0.3s; }
+.sobre .sello { position: absolute; left: 50%; top: 52%; z-index: 3; transform: translate(-50%, -50%);
+  width: 34px; height: 34px; border-radius: 50%; background: #c9a7e8; color: #fff; font-size: 18px;
+  display: flex; align-items: center; justify-content: center; transition: opacity 0.3s; }
+.sobre-previa.abierto .solapa { transform: rotateX(180deg); z-index: 0; }
+.sobre-previa.abierto .sello { opacity: 0; }
+.sobre-previa.abierto .papel { transform: translateY(-38%); }
+@keyframes latir { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.Text .c { opacity: 0; transition: opacity 0.35s ease; }
+.Text .c.v { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .sobre-previa { display: none; } .Text .c { opacity: 1; transition: none; } }
+`;
+
+const JS_ENTRADA = `(function(){
+var pre=document.getElementById("sobre-previa"),t=document.querySelector(".Text"),sp=[],i=0,raf=0,listo=false;
+function todo(){cancelAnimationFrame(raf);sp.forEach(function(s){s.className="c v"});i=sp.length}
+function salir(){if(pre){pre.classList.add("fuera");setTimeout(function(){pre.remove()},800)}}
+try{
+ var w=document.createTreeWalker(t,NodeFilter.SHOW_TEXT),ns=[],n;
+ while((n=w.nextNode()))if(n.nodeValue.trim())ns.push(n);
+ ns.forEach(function(nodo){var fr=document.createDocumentFragment();
+  nodo.nodeValue.split(/(\\s+)/).forEach(function(p){
+   if(!p)return;
+   if(/^\\s+$/.test(p)){fr.appendChild(document.createTextNode(p));return}
+   Array.from(p).forEach(function(ch){var s=document.createElement("span");s.className="c";s.textContent=ch;sp.push(s);fr.appendChild(s)})});
+  nodo.parentNode.replaceChild(fr,nodo)});
+}catch(e){todo();salir()}
+function escribir(){
+ listo=true;var N=sp.length,dur=Math.min(14000,Math.max(2500,N*26)),t0=performance.now();
+ (function paso(ahora){var k=Math.min(N,Math.floor((ahora-t0)/dur*N));
+  for(;i<k;i++)sp[i].className="c v";
+  if(i<N)raf=requestAnimationFrame(paso)})(t0)}
+function abrir(){if(pre.classList.contains("abierto"))return;pre.classList.add("abierto");
+ try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+ setTimeout(function(){salir();escribir()},1500)}
+if(pre){pre.addEventListener("click",abrir)}
+document.addEventListener("click",function(){if(listo&&i<sp.length)todo()});
+if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches){todo();salir()}
+})();`;
+
+function plantillaCarta(c, animar = false) {
   const cat = CATEGORIAS[claveCategoria(c)];
   const fecha = c.fecha_mostrar || formatoFecha(c.fecha);
   const despedida = c.despedida ? "<br>" + formatear(c.despedida) : "";
@@ -416,12 +550,17 @@ function plantillaCarta(c) {
     `<link rel="preconnect" href="https://fonts.googleapis.com">` +
     `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>` +
     `<link rel="stylesheet" href="${FUENTE_CARTA}">` +
-    `<style>${CSS_CARTA}</style></head><body><div class="hoja">` +
+    `<style>${CSS_CARTA}${animar ? CSS_ENTRADA : ""}</style></head><body>` +
+    (animar
+      ? `<div class="sobre-previa" id="sobre-previa"><div class="sobre"><div class="papel"></div><div class="frente"></div>` +
+        `<div class="solapa"></div><div class="sello">♥</div></div><p>toca para abrir</p></div>`
+      : "") +
+    `<div class="hoja">` +
     `<h1>${esc(cat.titulo)}</h1>` +
     `<h6>${esc(fecha)}</h6>` +
     `<p class="Text">${formatear(c.texto)}${despedida}</p>` +
     `<p class="watari">${esc(cat.firma)}</p>` +
-    `</div></body></html>`
+    `</div>${animar ? `<script>${JS_ENTRADA}<\/script>` : ""}</body></html>`
   );
 }
 
@@ -444,8 +583,8 @@ function prepararHtml({ html, base_url }) {
     : base + html;
 }
 
-function htmlDeCarta(c) {
-  return c.modo === "texto" ? plantillaCarta(c) : prepararHtml(c);
+function htmlDeCarta(c, animar = false) {
+  return c.modo === "texto" ? plantillaCarta(c, animar) : prepararHtml(c);
 }
 
 /* ---------- contador "Nuestro tiempo" ---------- */
@@ -520,7 +659,7 @@ function htmlPortafolio(lista) {
   const hay = (k) => lista.some((c) => claveCategoria(c) === k);
   const filtros =
     hay("ella") && hay("el")
-      ? `<div class="filtros">` +
+      ? `<div class="filtros"><span class="deslizador"></span>` +
         `<button type="button" class="filtro activa" data-filtro="todas">Todas</button>` +
         Object.keys(CATEGORIAS)
           .map(
@@ -533,14 +672,20 @@ function htmlPortafolio(lista) {
   const tarjetas = lista
     .map((c, i) => {
       const k = claveCategoria(c);
+      const pista = ((c.url || "").match(/\/track\/([A-Za-z0-9]+)/) || [])[1] || "";
       return (
-        `<article class="tarjeta cat-${k}" data-cat="${k}" style="--i:${Math.min(i, 8)}">` +
+        `<article class="tarjeta cat-${k}" data-cat="${k}"${pista ? ` data-track="${pista}"` : ""} style="--i:${Math.min(i, 8)}">` +
         `<div class="etiquetas"><span class="chip cat-${k}">${esc(CATEGORIAS[k].nombre)}</span>` +
         (i === 0 && lista.length > 1 ? `<span class="nueva">Nueva</span>` : "") +
         `</div>` +
-        `<p class="titulo">${formatoTitulo(c.titulo)}</p>` +
+        `<div class="cabeza">` +
+        (pista ? `<img class="caratula" alt="" hidden>` : "") +
+        `<p class="titulo">${formatoTitulo(c.titulo)}</p></div>` +
         `<div class="contenedor"><a href="${urlSegura(c.url)}" class="svg-button" target="_blank" rel="noopener">` +
-        `<img src="${BOTON_SPOTIFY}" alt="Botón SVG" /></a></div>` +
+        `<img src="${BOTON_SPOTIFY}" alt="Botón SVG" /></a>` +
+        (pista ? `<button type="button" class="escuchar" data-play>▶ Escuchar aquí</button>` : "") +
+        `</div>` +
+        (pista ? `<div class="reproductor"></div>` : "") +
         (c.descripcion && c.descripcion.trim()
           ? `<p class="desc">${formatoDescripcion(c.descripcion)}</p>`
           : "") +
@@ -549,9 +694,33 @@ function htmlPortafolio(lista) {
     })
     .join("");
   const script =
-    `<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-filtro]");if(!b)return;var f=b.dataset.filtro;` +
-    `document.querySelectorAll("[data-filtro]").forEach(function(x){x.classList.toggle("activa",x===b)});` +
-    `document.querySelectorAll(".tarjeta").forEach(function(t){t.hidden=f!=="todas"&&t.dataset.cat!==f})});<\/script>`;
+    `<script>(function(){var d=document.querySelector(".deslizador");` +
+    `function mover(b,animar){if(!d)return;if(!animar)d.style.transition="none";` +
+    `d.style.width=b.offsetWidth+"px";d.style.height=b.offsetHeight+"px";` +
+    `d.style.transform="translate("+b.offsetLeft+"px,"+b.offsetTop+"px)";` +
+    `d.className="deslizador"+(b.dataset.filtro!=="todas"?" cat-"+b.dataset.filtro:"");` +
+    `if(!animar){d.offsetWidth;d.style.transition=""}}` +
+    `var a=document.querySelector(".filtro.activa");if(a){mover(a,false);` +
+    `window.addEventListener("load",function(){mover(document.querySelector(".filtro.activa"),false)});` +
+    `if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){mover(document.querySelector(".filtro.activa"),false)})}` +
+    `document.addEventListener("click",function(e){var b=e.target.closest("[data-filtro]");if(!b)return;var f=b.dataset.filtro;` +
+    `document.querySelectorAll("[data-filtro]").forEach(function(x){x.classList.toggle("activa",x===b)});mover(b,true);` +
+    `var j=0;document.querySelectorAll(".tarjeta").forEach(function(t){var ver=f==="todas"||t.dataset.cat===f;t.hidden=!ver;` +
+    `t.classList.remove("reaparece");if(ver){t.style.setProperty("--j",Math.min(j++,6));t.offsetWidth;t.classList.add("reaparece")}})});})();` +
+    // reproductor dentro de la tarjeta (se carga solo al tocar, y solo uno a la vez)
+    `document.addEventListener("click",function(e){var b=e.target.closest("[data-play]");if(!b)return;` +
+    `var t=b.closest(".tarjeta"),r=t.querySelector(".reproductor"),id=t.dataset.track;` +
+    `function cerrar(x){x.classList.remove("abierto");var bb=x.closest(".tarjeta").querySelector("[data-play]");if(bb)bb.textContent="▶ Escuchar aquí";setTimeout(function(){if(!x.classList.contains("abierto"))x.innerHTML=""},480)}` +
+    `document.querySelectorAll(".reproductor.abierto").forEach(function(x){if(x!==r)cerrar(x)});` +
+    `if(r.classList.contains("abierto")){cerrar(r);return}` +
+    `r.innerHTML='<iframe src="https://open.spotify.com/embed/track/'+id+'?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>';` +
+    `r.offsetWidth;r.classList.add("abierto");b.textContent="■ Cerrar"});` +
+    // carátulas (Spotify las entrega a partir del link); si falla, la tarjeta queda sin carátula
+    `document.querySelectorAll(".tarjeta[data-track]").forEach(function(t){var id=t.dataset.track,img=t.querySelector(".caratula"),k="car_"+id,c=null;` +
+    `try{c=sessionStorage.getItem(k)}catch(e){}` +
+    `function poner(u){img.onload=function(){img.classList.add("cargada")};img.src=u;img.hidden=false}` +
+    `if(c){poner(c);return}` +
+    `fetch("https://open.spotify.com/oembed?url="+encodeURIComponent("https://open.spotify.com/track/"+id)).then(function(r){return r.json()}).then(function(j){if(j&&j.thumbnail_url){try{sessionStorage.setItem(k,j.thumbnail_url)}catch(e){}poner(j.thumbnail_url)}}).catch(function(){})});<\/script>`;
   return (
     `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Spotify</title>` +
     `<style>${CSS_PORTAFOLIO}</style></head><body>` +
@@ -604,6 +773,42 @@ function marcarActivo() {
   });
 }
 
+
+/* ---------- leer sin internet: copia de lo ya visto, solo en este dispositivo ---------- */
+const OFF = "off_";
+function guardarOff(k, v) {
+  try {
+    localStorage.setItem(OFF + k, JSON.stringify(v));
+  } catch {}
+}
+function leerOff(k) {
+  try {
+    return JSON.parse(localStorage.getItem(OFF + k) || "null");
+  } catch {
+    return null;
+  }
+}
+function borrarOff() {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(OFF))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {}
+}
+function avisarSinConexion(si) {
+  const el = $("sin-conexion");
+  if (el) el.classList.toggle("visible", si);
+}
+window.addEventListener("offline", () => avisarSinConexion(true));
+window.addEventListener("online", () => {
+  avisarSinConexion(false);
+  if (!document.body.classList.contains("bloqueado")) {
+    cache.clear();
+    portafolioHtml = null;
+    cargarCartas();
+  }
+});
+
 /* ---------- visor ---------- */
 
 async function abrirPortafolio() {
@@ -616,19 +821,34 @@ async function abrirPortafolio() {
         .select(cols)
         .order("orden", { ascending: false })
         .order("id", { ascending: false });
-    let { data, error } = await pedir("titulo, url, descripcion, categoria");
+    let { data, error } = await pedir("titulo, url, descripcion, categoria, " + COLS_EXTRA);
+    if (error) ({ data, error } = await pedir("titulo, url, descripcion, categoria"));
     // si todavía no se ejecutó canciones_categoria.sql, se carga sin la columna
     if (error) ({ data, error } = await pedir("titulo, url, descripcion"));
+    if (!error) data = data.filter((c) => estadoDe(c) === "publicada");
     if (token !== peticion) return;
     if (error) {
       console.error(error);
-      mensajeEnVisor("No se pudo cargar el portafolio.");
-      return;
-    }
+      data = leerOff("canciones");
+      if (!data) {
+        mensajeEnVisor("No se pudo cargar el portafolio. Revisa tu conexión.");
+        return;
+      }
+      avisarSinConexion(true);
+    } else guardarOff("canciones", data);
     portafolioHtml = htmlPortafolio(data);
   }
   if (token !== peticion) return;
   mostrarEnVisor(portafolioHtml);
+}
+
+// anota que esta persona ya abrió la carta (para el resumen del admin); si no existe la tabla, no pasa nada
+function registrarLectura(id) {
+  try {
+    Promise.resolve(
+      sb.from("lecturas").upsert({ carta_id: id }, { onConflict: "carta_id,user_id", ignoreDuplicates: true }),
+    ).catch(() => {});
+  } catch {}
 }
 
 async function abrirCarta(id) {
@@ -643,21 +863,31 @@ async function abrirCarta(id) {
     if (token !== peticion) return;
     if (error) {
       console.error(error);
-      mensajeEnVisor("No se pudo cargar la carta.");
-      return;
+      data = leerOff("carta_" + id);
+      if (!data) {
+        mensajeEnVisor("No se pudo cargar la carta. Revisa tu conexión: solo se pueden leer sin internet las que ya abriste antes.");
+        return;
+      }
+      avisarSinConexion(true);
+    } else {
+      guardarOff("carta_" + id, data);
+      registrarLectura(id);
     }
     carta = data;
     cache.set(id, carta);
   }
   if (token !== peticion) return;
 
-  mostrarEnVisor(htmlDeCarta(carta));
+  const animar = !ANIMAR_SOLO_LA_PRIMERA_VEZ || !leidas().has(id);
+  mostrarEnVisor(htmlDeCarta(carta, animar));
+  prepararReaccion(id);
   marcarLeida(id);
   renderMenu();
 }
 
 async function route() {
   if (document.body.classList.contains("bloqueado")) return;
+  ocultarReaccion();
   const key = claveActual();
   marcarActivo();
 
@@ -672,11 +902,139 @@ async function route() {
   abrirPortafolio();
 }
 
+/* ---------- reacción con corazón en las cartas ---------- */
+
+let reaccion = { id: null, filas: [], ok: false };
+const nombreDe = (email) =>
+  (email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase() ? "Watari" : "Zoe";
+
+function pintarReaccion() {
+  const caja = $("reaccion");
+  const mia = reaccion.filas.some((f) => f.user_id === miId);
+  const otras = reaccion.filas.filter((f) => f.user_id !== miId);
+  $("reaccion-corazon").textContent = mia ? "♥" : "♡";
+  $("reaccion-txt").textContent = mia ? "Te encantó" : "Me encantó";
+  $("reaccion-btn").classList.toggle("activa", mia);
+  $("reaccion-btn").setAttribute("aria-pressed", String(mia));
+  const otro = $("reaccion-otro");
+  otro.textContent = otras.length
+    ? `A ${nombreDe(otras[0].email)} le encantó ♥`
+    : "";
+  otro.classList.toggle("hay", otras.length > 0);
+  caja.classList.toggle("visible", reaccion.ok);
+}
+
+function ocultarReaccion() {
+  reaccion = { id: null, filas: [], ok: false };
+  const caja = $("reaccion");
+  if (caja) caja.classList.remove("visible");
+}
+
+async function prepararReaccion(id) {
+  reaccion = { id, filas: [], ok: false };
+  const { data, error } = await sb
+    .from("reacciones")
+    .select("user_id, email")
+    .eq("carta_id", id);
+  if (reaccion.id !== id) return; // ya se cambió de carta
+  if (error) {
+    console.warn("Reacciones no disponibles:", error.message); // falta reacciones.sql
+    return;
+  }
+  reaccion.filas = data || [];
+  reaccion.ok = true;
+  pintarReaccion();
+}
+
+async function alternarReaccion() {
+  const id = reaccion.id;
+  if (!id || !reaccion.ok) return;
+  const antes = reaccion.filas;
+  const mia = antes.some((f) => f.user_id === miId);
+  const btn = $("reaccion-btn");
+  btn.classList.remove("pop");
+  if (mia) {
+    reaccion.filas = antes.filter((f) => f.user_id !== miId);
+  } else {
+    reaccion.filas = [...antes, { user_id: miId, email: miEmail }];
+    void btn.offsetWidth;
+    btn.classList.add("pop");
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+  pintarReaccion();
+  const { error } = mia
+    ? await sb.from("reacciones").delete().eq("carta_id", id).eq("user_id", miId)
+    : await sb.from("reacciones").insert({ carta_id: id });
+  if (error && reaccion.id === id) {
+    console.error(error);
+    reaccion.filas = antes; // no se pudo guardar: vuelve a como estaba
+    pintarReaccion();
+  }
+}
+
+
+/* ---------- cambios en vivo (Supabase Realtime) ---------- */
+let canal = null;
+let timerVivo = null;
+let accionVivo = null;
+function mostrarAvisoVivo(texto, accion) {
+  const el = $("aviso-vivo");
+  if (!el) return;
+  el.textContent = texto;
+  accionVivo = accion || null;
+  el.classList.add("visible");
+  try {
+    navigator.vibrate && navigator.vibrate(12);
+  } catch {}
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("visible"), 8000);
+}
+function hayCambio(p) {
+  cache.clear();
+  const tabla = p.table;
+  const propio = p.new && p.new.creado_por && p.new.creado_por === miId;
+  if (tabla === "canciones") {
+    portafolioHtml = null; // se vuelve a armar la próxima vez que se abra
+    if (p.eventType === "INSERT" && !propio)
+      mostrarAvisoVivo("Hay una canción nueva ♡", () => (location.hash = "#portafolio") && route());
+  }
+  clearTimeout(timerVivo);
+  timerVivo = setTimeout(async () => {
+    if (tabla === "cartas") {
+      await cargarCartas();
+      if (p.eventType === "INSERT" && !propio) mostrarAvisoVivo("Llegó una carta nueva ♡");
+    }
+  }, 500);
+}
+function escucharCambios() {
+  if (canal || !sb || !sb.channel) return;
+  try {
+    canal = sb
+      .channel("cambios")
+      .on("postgres_changes", { event: "*", schema: "public", table: "cartas" }, hayCambio)
+      .on("postgres_changes", { event: "*", schema: "public", table: "canciones" }, hayCambio)
+      .subscribe();
+  } catch (e) {
+    console.warn("Sin cambios en vivo:", e);
+    canal = null;
+  }
+}
+function dejarDeEscuchar() {
+  if (canal && sb) {
+    try {
+      sb.removeChannel(canal);
+    } catch {}
+  }
+  canal = null;
+}
+
 /* ---------- sesión ---------- */
 
 let timerBloqueo = null;
 function mostrarLogin(mensaje = "") {
   peticion++;
+  dejarDeEscuchar();
+  borrarOff();
   cartas = [];
   canciones = [];
   cache.clear();
@@ -703,6 +1061,7 @@ function mostrarLogin(mensaje = "") {
 async function entrar(session) {
   sincronizarReloj(); // ajusta el contador con la hora del servidor
   miId = session.user.id;
+  miEmail = session.user.email || "";
   isAdmin =
     (session.user.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
   document
@@ -711,6 +1070,7 @@ async function entrar(session) {
 
   clearTimeout(timerBloqueo);
   await cargarCartas();
+  escucharCambios();
   document.body.classList.remove("bloqueado"); // el sitio aparece detrás...
   ocultarOverlay($("login")); // ...mientras la pantalla de inicio se desvanece
   // siempre se empieza en el portafolio (sin añadir un paso extra al historial)
@@ -724,45 +1084,224 @@ async function cerrarSesion() {
 }
 
 async function cargarCartas() {
+  let offlineUsado = false;
   const pedir = (cols) =>
     sb
       .from("cartas")
       .select(cols)
       .order("fecha", { ascending: true })
       .order("id", { ascending: true });
-  let { data, error } = await pedir("id, fecha, etiqueta, categoria, creado_por");
+  let { data, error } = await pedir("id, fecha, etiqueta, categoria, creado_por, " + COLS_EXTRA);
+  tieneExtras = !error;
+  if (error) ({ data, error } = await pedir("id, fecha, etiqueta, categoria, creado_por"));
   if (error) ({ data, error } = await pedir("id, fecha, etiqueta, categoria"));
   // si todavía no se ejecutó categorias.sql, la columna no existe: se carga sin ella
   if (error) ({ data, error } = await pedir("id, fecha, etiqueta"));
-  if (error) console.error(error);
-  cartas = error ? [] : data;
+  if (error) {
+    console.error(error);
+    const guardadas = leerOff("cartas");
+    if (guardadas) {
+      data = guardadas;
+      error = null;
+      offlineUsado = true;
+      avisarSinConexion(true);
+    }
+  }
+  todasCartas = error ? [] : data;
+  cartas = todasCartas.filter((c) => estadoDe(c) === "publicada"); // el menú solo muestra lo publicado
+  if (!error && !offlineUsado) guardarOff("cartas", cartas);
   renderMenu();
-  if (isAdmin) renderListaAdmin();
+  if (isAdmin || tieneExtras) renderTodoAdmin();
 }
 
 /* ---------- panel de administración: general ---------- */
 
-function mostrarTab(nombre) {
-  const cartasTab = nombre === "cartas";
-  $("sec-cartas").classList.toggle("hidden", !cartasTab);
-  $("sec-canciones").classList.toggle("hidden", cartasTab);
-  $("tab-cartas").classList.toggle("activa", cartasTab);
-  $("tab-canciones").classList.toggle("activa", !cartasTab);
-  if (!cartasTab) cargarCancionesAdmin();
+const COLS_EXTRA = "es_borrador, publicar_en, borrada_en";
+const NOMBRE_OTRA = "Zoe"; // la otra persona (para el resumen)
+let tieneExtras = false; // true cuando ya se ejecutó panel.sql (papelera, borradores, programar)
+let todasCartas = []; // todas las filas que ve esta cuenta (incluye borradores y papelera)
+let todasCanciones = [];
+let leidasPorOtra = null; // Set con los id de cartas que ya abrió la otra persona (null = sin datos)
+let leidasPorMi = new Set(); // cartas que abrí yo (el admin)
+let cuandoLeyo = new Map(); // id de carta -> fecha en que la abrió la otra persona
+let tabAdmin = "cartas";
+let filtroCartas = "todas";
+
+function estadoDe(x) {
+  if (x.borrada_en) return "papelera";
+  if (x.es_borrador) return "borrador";
+  if (x.publicar_en && new Date(x.publicar_en) > new Date()) return "programada";
+  return "publicada";
+}
+
+function fechaHora(iso) {
+  return new Date(iso).toLocaleString("es-CO", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function aInputLocal(iso) {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function normalizar(t) {
+  return (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function msgLista(texto, esError = false) {
+  const p = $("lista-msg");
+  p.className = esError ? "error" : "ok";
+  p.textContent = texto;
+}
+
+function mostrarVista(nombre) {
+  ["inicio", "carta", "cancion"].forEach((v) =>
+    $("v-" + v).classList.toggle("hidden", v !== nombre),
+  );
+  const el = $("v-" + nombre);
+  el.classList.remove("entra");
+  void el.offsetWidth;
+  el.classList.add("entra");
+  pintarSeg("a-categoria");
+  pintarSeg("c-categoria");
+  contarPalabras();
+  $("admin").scrollTop = 0;
   actualizarPreview();
 }
 
-function abrirAdmin() {
+function vistaActual() {
+  return ["carta", "cancion"].find((v) => !$("v-" + v).classList.contains("hidden")) || "inicio";
+}
+
+function mostrarTab(nombre) {
+  tabAdmin = nombre;
+  ["cartas", "canciones", "papelera", "mas"].forEach((t) => {
+    $("sec-" + t).classList.toggle("hidden", t !== nombre);
+    $("tab-" + t).classList.toggle("activa", t === nombre);
+  });
+  msgLista("");
+}
+
+function actualizarExtras() {
+  document.querySelectorAll(".solo-extras").forEach((el) => el.classList.toggle("hidden", !tieneExtras));
+  $("aviso-sql").classList.toggle("hidden", tieneExtras);
+}
+
+async function abrirAdmin() {
   limpiarFormulario();
   limpiarCancion();
   msgAdmin("");
   msgCancion("");
-  renderListaAdmin();
+  msgLista("");
+  $("mas-msg").textContent = "";
+  mostrarVista("inicio");
   mostrarTab("cartas");
-  restaurarBorradores();
-  $("admin").scrollTop = 0;
+  actualizarExtras();
+  renderTodoAdmin();
   mostrarOverlay($("admin"));
-  actualizarPreview();
+  await refrescarAdmin();
+}
+
+async function refrescarAdmin() {
+  await Promise.all([cargarCartas(), cargarCancionesAdmin(), cargarLecturas()]);
+  if (isAdmin && tieneExtras) await vaciarVieja();
+  actualizarExtras();
+  renderTodoAdmin();
+}
+
+// la papelera se vacía sola a los 30 días
+async function vaciarVieja() {
+  const limite = new Date(Date.now() - 30 * 864e5).toISOString();
+  try {
+    await Promise.all([
+      sb.from("cartas").delete().lt("borrada_en", limite),
+      sb.from("canciones").delete().lt("borrada_en", limite),
+    ]);
+  } catch {}
+  const viejo = (x) => x.borrada_en && x.borrada_en < limite;
+  todasCartas = todasCartas.filter((x) => !viejo(x));
+  todasCanciones = todasCanciones.filter((x) => !viejo(x));
+  canciones = todasCanciones.filter((x) => !x.borrada_en);
+}
+
+async function cargarLecturas() {
+  leidasPorOtra = null;
+  leidasPorMi = new Set();
+  cuandoLeyo = new Map();
+  if (!isAdmin) return;
+  try {
+    const { data, error } = await sb.from("lecturas").select("carta_id, email, primera");
+    if (error || !data) return;
+    const esMia = (r) => (r.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    leidasPorMi = new Set(data.filter(esMia).map((r) => r.carta_id));
+    const otras = data.filter((r) => !esMia(r));
+    leidasPorOtra = new Set(otras.map((r) => r.carta_id));
+    otras.forEach((r) => {
+      const antes = cuandoLeyo.get(r.carta_id);
+      if (!antes || (r.primera && r.primera < antes)) cuandoLeyo.set(r.carta_id, r.primera);
+    });
+  } catch {}
+}
+
+function renderTodoAdmin() {
+  renderResumen();
+  renderFiltros();
+  renderListaAdmin();
+  renderListaCanciones();
+  renderPapelera();
+}
+
+/* ---------- panel: resumen ---------- */
+
+function sinAbrir() {
+  if (!leidasPorOtra) return [];
+  return todasCartas.filter(
+    (c) => estadoDe(c) === "publicada" && claveCategoria(c) === "ella" && !leidasPorOtra.has(c.id),
+  );
+}
+
+function renderResumen() {
+  const pub = (a) => a.filter((x) => estadoDe(x) === "publicada").length;
+  const cuenta = (e) =>
+    todasCartas.filter((x) => estadoDe(x) === e).length + todasCanciones.filter((x) => estadoDe(x) === e).length;
+  const tiles = [
+    { n: pub(todasCartas), t: "cartas" },
+    { n: pub(todasCanciones), t: "canciones" },
+  ];
+  if (leidasPorOtra) tiles.push({ n: sinAbrir().length, t: `sin abrir por ${NOMBRE_OTRA}`, f: "sinabrir" });
+  if (tieneExtras) {
+    if (cuenta("borrador")) tiles.push({ n: cuenta("borrador"), t: "borradores", f: "borrador" });
+    if (cuenta("programada")) tiles.push({ n: cuenta("programada"), t: "programadas", f: "programada" });
+  }
+  $("resumen").innerHTML = tiles
+    .map(
+      (x) =>
+        `<${x.f ? "button type=\"button\"" : "div"} class="tile${x.f ? " clic" : ""}"${x.f ? ` data-f="${x.f}"` : ""}>` +
+        `<b>${x.n}</b><span>${esc(x.t)}</span></${x.f ? "button" : "div"}>`,
+    )
+    .join("");
+  const nPap = todasCartas.filter((x) => x.borrada_en).length + todasCanciones.filter((x) => x.borrada_en).length;
+  const cp = $("cuenta-papelera");
+  cp.textContent = nPap;
+  cp.classList.toggle("hidden", !nPap);
+}
+
+function renderFiltros() {
+  const f = [
+    ["todas", "Todas"],
+    ["ella", "Para ella"],
+    ["el", "Para él"],
+  ];
+  if (tieneExtras) f.push(["borrador", "Borradores"], ["programada", "Programadas"]);
+  if (leidasPorOtra) f.push(["sinabrir", "Sin abrir"]);
+  $("filtros-cartas").innerHTML = f
+    .map(([k, t]) => `<button type="button" class="chip-f${filtroCartas === k ? " activa" : ""}" data-f="${k}">${t}</button>`)
+    .join("");
 }
 
 /* ---------- panel: vista previa ---------- */
@@ -806,13 +1345,13 @@ function htmlPreviewCancion() {
 }
 
 function actualizarPreview() {
-  if ($("prev-carta-det").open && !$("sec-cartas").classList.contains("hidden"))
+  if ($("prev-carta-det").open && vistaActual() === "carta")
     $("prev-carta").srcdoc = htmlPreviewCarta();
-  if ($("prev-cancion-det").open && !$("sec-canciones").classList.contains("hidden"))
+  if ($("prev-cancion-det").open && vistaActual() === "cancion")
     $("prev-cancion").srcdoc = htmlPreviewCancion();
 }
 
-/* ---------- panel: borrador automático ---------- */
+/* ---------- panel: borrador automático (lo que escribes se guarda solo en este dispositivo) ---------- */
 
 const BORRADOR_CARTA = "borrador_carta";
 const BORRADOR_CANCION = "borrador_cancion";
@@ -859,19 +1398,20 @@ function aplicarCamposCancion(d) {
   $("c-url").value = d.url || "";
   $("c-desc").value = d.descripcion || "";
   reiniciarHistorial();
+  detectarSpotify();
 }
 
 let timerBorrador = null;
 function guardarBorrador() {
   clearTimeout(timerBorrador);
   timerBorrador = setTimeout(() => {
-    if (!editId) {
+    if (!editId && vistaActual() === "carta") {
       const d = camposCarta();
       const hay = d.texto.trim() || d.despedida.trim() || d.html.trim() ||
         d.etiqueta.trim() || d.fecha_mostrar.trim();
       escribirLS(BORRADOR_CARTA, hay ? d : null);
     }
-    if (!editCancionId) {
+    if (!editCancionId && vistaActual() === "cancion") {
       const d = camposCancion();
       const hay = d.titulo.trim() || d.url.trim() || d.descripcion.trim();
       escribirLS(BORRADOR_CANCION, hay ? d : null);
@@ -879,17 +1419,58 @@ function guardarBorrador() {
   }, 500);
 }
 
-function restaurarBorradores() {
-  const bc = leerLS(BORRADOR_CARTA);
-  if (bc) {
-    aplicarCamposCarta(bc);
-    msgAdmin("Recuperé tu borrador. Pulsa Limpiar si no lo quieres.");
+/* ---------- panel: estado (publicar ahora / borrador / programar) ---------- */
+
+const estadoInicial = { a: "publicada", c: "publicada" };
+const forzarBorrador = { a: false, c: false };
+
+function alCambiarEstado(p) {
+  const est = $(`${p}-estado`).value;
+  $(`${p}-prog-wrap`).classList.toggle("hidden", est !== "programada");
+  $(`${p}-programar`).textContent = est === "programada" ? "Quitar programación" : "Programar…";
+  if (est === "programada" && !$(`${p}-prog`).value) {
+    const m = new Date();
+    m.setDate(m.getDate() + 1);
+    m.setHours(8, 0, 0, 0);
+    $(`${p}-prog`).value = aInputLocal(m.toISOString());
   }
-  const bs = leerLS(BORRADOR_CANCION);
-  if (bs) {
-    aplicarCamposCancion(bs);
-    msgCancion("Recuperé tu borrador. Pulsa Limpiar si no lo quieres.");
+  if (p === "a") textoBotonCarta();
+  else textoBotonCancion();
+}
+
+function textoBoton(p, est, editando, nombre) {
+  if (est === "programada") return `Programar ${nombre}`;
+  return editando && estadoInicial[p] === "publicada" ? "Guardar cambios" : `Publicar ${nombre}`;
+}
+function textoBotonCarta() {
+  $("a-guardar").textContent = textoBoton("a", $("a-estado").value, !!editId, "carta");
+}
+function textoBotonCancion() {
+  $("c-guardar").textContent = textoBoton("c", $("c-estado").value, !!editCancionId, "canción");
+}
+
+function aplicarEstado(p, item) {
+  const e = item ? estadoDe(item) : "publicada";
+  estadoInicial[p] = e;
+  // un borrador se "publica" con el botón principal; para seguir como borrador está "Guardar borrador"
+  $(`${p}-estado`).value = e === "programada" ? "programada" : "ahora";
+  $(`${p}-prog`).value = e === "programada" ? aInputLocal(item.publicar_en) : "";
+  alCambiarEstado(p);
+}
+
+// devuelve las columnas de estado para guardar, o un error en texto
+function leerEstado(p, comoBorrador = false) {
+  if (!tieneExtras) return { fila: {} };
+  const est = comoBorrador ? "borrador" : $(`${p}-estado`).value;
+  if (est === "borrador") return { fila: { es_borrador: true, publicar_en: null } };
+  if (est === "programada") {
+    const v = $(`${p}-prog`).value;
+    if (!v) return { error: "Elige la fecha y la hora de publicación." };
+    const d = new Date(v);
+    if (isNaN(d) || d <= new Date()) return { error: "La hora de publicación debe ser en el futuro." };
+    return { fila: { es_borrador: false, publicar_en: d.toISOString() }, cuando: d.toISOString() };
   }
+  return { fila: { es_borrador: false, publicar_en: null } };
 }
 
 /* ---------- panel: cartas ---------- */
@@ -905,53 +1486,121 @@ function aplicarModo() {
   document.querySelectorAll("#admin-form [data-modo]").forEach((el) => {
     el.classList.toggle("hidden", el.dataset.modo !== modo);
   });
+  if (modo === "html") $("a-avanzado").open = true;
+}
+
+function contarPalabras() {
+  const t = $("a-texto").value.trim();
+  const n = t ? t.split(/\s+/).length : 0;
+  $("a-contador").textContent = `${n} ${n === 1 ? "palabra" : "palabras"}`;
+}
+
+// quien escribe casi siempre le escribe a la otra persona
+function categoriaPorDefecto() {
+  return isAdmin ? "ella" : "el";
+}
+
+function pintarSeg(idSelect) {
+  const v = $(idSelect).value;
+  document.querySelectorAll(`[data-seg="${idSelect}"] button`).forEach((b) => {
+    b.classList.toggle("activa", b.dataset.v === v);
+    b.setAttribute("aria-pressed", b.dataset.v === v ? "true" : "false");
+  });
 }
 
 function limpiarFormulario() {
   editId = null;
   $("admin-form").reset();
-  $("a-guardar").textContent = "Guardar carta";
+  $("a-categoria").value = categoriaPorDefecto();
   aplicarModo();
+  contarPalabras();
+  aplicarEstado("a", null);
+}
+
+function btnIco(accion, id, icono, titulo, tipo) {
+  return (
+    `<button type="button" class="ico" data-accion="${accion}" data-id="${id}"${tipo ? ` data-tipo="${tipo}"` : ""} ` +
+    `title="${titulo}" aria-label="${titulo}"><span class="material-icons">${icono}</span></button>`
+  );
+}
+
+function chipsDe(item) {
+  const k = claveCategoria(item);
+  let h = `<span class="chip cat-${k}">${esc(CATEGORIAS[k].nombre)}</span>`;
+  const e = estadoDe(item);
+  if (e === "borrador") h += `<span class="chip est est-borrador">Borrador</span>`;
+  if (e === "programada") h += `<span class="chip est est-prog">Programada · ${esc(fechaHora(item.publicar_en))}</span>`;
+  return h;
+}
+
+// quién ya abrió la carta: la otra persona si es "para ella"; yo si es "para él"
+function chipLectura(c, sin) {
+  if (!leidasPorOtra || estadoDe(c) !== "publicada") return "";
+  if (claveCategoria(c) === "ella") {
+    if (sin.has(c.id)) return `<span class="chip est est-sin">Sin abrir por ${NOMBRE_OTRA}</span>`;
+    const cuando = cuandoLeyo.get(c.id);
+    return `<span class="chip est est-ok">${NOMBRE_OTRA} la abrió${cuando ? " · " + esc(fechaHora(cuando)) : ""}</span>`;
+  }
+  return leidasPorMi.has(c.id) ? "" : `<span class="chip est est-sin">Tú no la has abierto</span>`;
 }
 
 function renderListaAdmin() {
   const ul = $("admin-lista");
+  if (!ul) return;
+  const q = normalizar($("buscar-cartas").value.trim());
+  const sin = new Set(sinAbrir().map((c) => c.id));
+  let filas = todasCartas.filter((c) => !c.borrada_en);
+  if (filtroCartas === "ella" || filtroCartas === "el") filas = filas.filter((c) => claveCategoria(c) === filtroCartas);
+  if (filtroCartas === "borrador" || filtroCartas === "programada") filas = filas.filter((c) => estadoDe(c) === filtroCartas);
+  if (filtroCartas === "sinabrir") filas = filas.filter((c) => sin.has(c.id));
+  if (q)
+    filas = filas.filter((c) =>
+      normalizar(`${etiquetaDe(c)} ${formatoFecha(c.fecha)} ${CATEGORIAS[claveCategoria(c)].nombre}`).includes(q),
+    );
+  filas.sort((a, b) => (b.fecha || "").localeCompare(a.fecha || "") || b.id - a.id);
+
   ul.innerHTML = "";
-  [...cartas].reverse().forEach((c) => {
+  if (!filas.length) {
+    ul.innerHTML = `<li class="vacio">${todasCartas.length ? "No hay cartas con ese filtro." : "Todavía no hay cartas."}</li>`;
+    return;
+  }
+  filas.forEach((c, i) => {
     const li = document.createElement("li");
-    li.style.setProperty("--i", Math.min(ul.children.length, 10));
+    li.style.setProperty("--i", Math.min(i, 10));
     const txt = document.createElement("span");
     txt.className = "texto";
-    txt.textContent = etiquetaDe(c) + " ";
-    const clave = claveCategoria(c);
-    const chip = document.createElement("span");
-    chip.className = `chip cat-${clave}`;
-    chip.textContent = CATEGORIAS[clave].nombre;
-    txt.appendChild(chip);
+    const nombre = document.createElement("span");
+    nombre.className = "nombre";
+    nombre.textContent = etiquetaDe(c);
+    const chips = document.createElement("span");
+    chips.className = "chips";
+    chips.innerHTML = chipsDe(c) + chipLectura(c, sin);
+    txt.append(nombre, chips);
     const acciones = document.createElement("span");
     acciones.className = "acciones";
     acciones.innerHTML = puedeEditar(c)
-      ? `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button>` +
-        `<button type="button" class="btn mini secundario" data-accion="borrar" data-id="${c.id}">Borrar</button>`
+      ? btnIco("editar", c.id, "edit", "Editar") +
+        btnIco("duplicar", c.id, "content_copy", "Duplicar") +
+        btnIco("borrar", c.id, "delete_outline", tieneExtras ? "Mandar a la papelera" : "Borrar")
       : "";
     li.append(txt, acciones);
     ul.appendChild(li);
   });
 }
 
-async function editar(id) {
-  const c0 = cartas.find((x) => x.id === id);
-  if (c0 && !puedeEditar(c0))
-    return msgAdmin("Solo puedes editar las cartas que tú creaste.", true);
-  msgAdmin("Cargando…");
-  const { data, error } = await sb
-    .from("cartas")
-    .select("*")
-    .eq("id", id)
-    .single();
-  if (error) return msgAdmin("No se pudo cargar la carta.", true);
+function nuevaCarta() {
+  limpiarFormulario();
+  $("a-fecha").value = hoyISO();
+  $("t-carta").textContent = "Nueva carta";
+  const bc = leerLS(BORRADOR_CARTA);
+  if (bc) {
+    aplicarCamposCarta(bc);
+    msgAdmin("Recuperé lo que estabas escribiendo. Pulsa Limpiar si no lo quieres.");
+  } else msgAdmin("");
+  mostrarVista("carta");
+}
 
-  editId = id;
+function llenarFormularioCarta(data) {
   $("a-categoria").value = claveCategoria(data);
   $("a-modo").value = data.modo === "texto" ? "texto" : "html";
   aplicarModo();
@@ -962,34 +1611,73 @@ async function editar(id) {
   $("a-despedida").value = data.despedida || "";
   $("a-base").value = data.base_url || "";
   $("a-html").value = data.html || "";
-  $("a-guardar").textContent = "Guardar cambios";
-  msgAdmin("Editando carta. Cambia lo que necesites y guarda.");
-  actualizarPreview();
-  $("admin").scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function traerCarta(id) {
+  const { data, error } = await sb.from("cartas").select("*").eq("id", id).single();
+  if (error || !data) {
+    msgLista("No se pudo cargar la carta.", true);
+    return null;
+  }
+  return data;
+}
+
+async function editar(id) {
+  const c0 = todasCartas.find((x) => x.id === id);
+  if (c0 && !puedeEditar(c0)) return msgLista("Solo puedes editar las cartas que tú creaste.", true);
+  msgLista("Cargando…");
+  const data = await traerCarta(id);
+  if (!data) return;
+  msgLista("");
+  limpiarFormulario();
+  editId = id;
+  llenarFormularioCarta(data);
+  aplicarEstado("a", data);
+  $("t-carta").textContent = "Editar carta";
+  msgAdmin("");
+  mostrarVista("carta");
+}
+
+async function duplicarCarta(id) {
+  const c0 = todasCartas.find((x) => x.id === id);
+  if (c0 && !puedeEditar(c0)) return msgLista("Solo puedes copiar las cartas que tú creaste.", true);
+  msgLista("Copiando…");
+  const data = await traerCarta(id);
+  if (!data) return;
+  msgLista("");
+  limpiarFormulario();
+  llenarFormularioCarta(data);
+  $("a-fecha").value = hoyISO();
+  $("a-etiqueta").value = "";
+  $("t-carta").textContent = "Nueva carta (copia)";
+  msgAdmin(tieneExtras ? "Es una copia: cámbiala y publícala, o guárdala como borrador." : "Es una copia: cambia lo que quieras.");
+  mostrarVista("carta");
 }
 
 async function borrar(id) {
-  const c = cartas.find((x) => x.id === id);
-  if (c && !puedeEditar(c))
-    return msgAdmin("Solo puedes borrar las cartas que tú creaste.", true);
-  if (!confirm(`¿Borrar la carta ${c ? etiquetaDe(c) : ""}? No se puede deshacer.`))
-    return;
-  const { data, error } = await sb
-    .from("cartas")
-    .delete()
-    .eq("id", id)
-    .select("id");
-  if (error || !data || !data.length)
-    return msgAdmin("No se pudo borrar (¿tienes permisos de admin?).", true);
+  const c = todasCartas.find((x) => x.id === id);
+  if (c && !puedeEditar(c)) return msgLista("Solo puedes borrar las cartas que tú creaste.", true);
+  const nombre = c ? etiquetaDe(c) : "";
+  let q = sb.from("cartas");
+  if (tieneExtras) {
+    if (!confirm(`¿Mandar la carta ${nombre} a la papelera? La puedes recuperar durante 30 días.`)) return;
+    q = q.update({ borrada_en: new Date().toISOString() });
+  } else {
+    if (!confirm(`¿Borrar la carta ${nombre}? No se puede deshacer.`)) return;
+    q = q.delete();
+  }
+  const { data, error } = await q.eq("id", id).select("id");
+  if (error || !data || !data.length) return msgLista("No se pudo borrar (¿tienes permisos?).", true);
   cache.delete(id);
-  if (editId === id) limpiarFormulario();
-  await cargarCartas();
-  msgAdmin("Carta borrada.");
+  await refrescarAdmin();
+  msgLista(tieneExtras ? "Carta en la papelera ✓" : "Carta borrada.");
   route();
 }
 
 async function guardar(e) {
   e.preventDefault();
+  const comoBorrador = forzarBorrador.a;
+  forzarBorrador.a = false;
   const modo = $("a-modo").value;
   const esTexto = modo === "texto";
   const eraNueva = !editId;
@@ -1010,6 +1698,9 @@ async function guardar(e) {
   if (esTexto && !fila.texto) return msgAdmin("Falta el texto de la carta.", true);
   if (!esTexto && !(fila.html || "").trim())
     return msgAdmin("Falta el código de la carta.", true);
+  const est = leerEstado("a", comoBorrador);
+  if (est.error) return msgAdmin(est.error, true);
+  Object.assign(fila, est.fila);
 
   $("a-guardar").disabled = true;
   let fallo = false;
@@ -1029,15 +1720,21 @@ async function guardar(e) {
   $("a-guardar").disabled = false;
 
   if (fallo)
-    return msgAdmin("No se pudo guardar (¿ya ejecutaste categorias.sql y cuenta_secundaria.sql?).", true);
+    return msgAdmin("No se pudo guardar (¿ya ejecutaste panel.sql?).", true);
 
   if (eraNueva) escribirLS(BORRADOR_CARTA, null);
-  const categoriaUsada = fila.categoria;
+  const como = fila.es_borrador
+    ? "Borrador guardado ✓"
+    : est.cuando
+      ? `Carta programada para ${fechaHora(est.cuando)} ✓`
+      : eraNueva
+        ? "Carta publicada ✓"
+        : "Cambios guardados ✓";
   limpiarFormulario();
-  $("a-categoria").value = categoriaUsada; // para subir varias seguidas de la misma categoría
-  await cargarCartas();
-  msgAdmin("Carta guardada ✓");
-  actualizarPreview();
+  mostrarVista("inicio");
+  mostrarTab("cartas");
+  msgLista(como);
+  await refrescarAdmin();
   route();
 }
 
@@ -1052,8 +1749,10 @@ function msgCancion(texto, esError = false) {
 function limpiarCancion() {
   editCancionId = null;
   $("cancion-form").reset();
-  $("c-guardar").textContent = "Guardar canción";
+  $("c-categoria").value = categoriaPorDefecto();
+  $("c-spotify").classList.add("hidden");
   reiniciarHistorial();
+  aplicarEstado("c", null);
 }
 
 function refrescarPortafolio() {
@@ -1072,20 +1771,27 @@ async function cargarCancionesAdmin() {
       .select(cols)
       .order("orden", { ascending: false })
       .order("id", { ascending: false });
-  let { data, error } = await pedir("id, orden, titulo, categoria, creado_por");
+  const base = "id, orden, titulo, categoria, creado_por";
+  let { data, error } = await pedir(base + ", " + COLS_EXTRA);
+  if (error) ({ data, error } = await pedir(base));
   if (error) ({ data, error } = await pedir("id, orden, titulo, categoria"));
   if (error) ({ data, error } = await pedir("id, orden, titulo"));
   if (error) {
     console.error(error);
-    msgCancion("No se pudieron cargar las canciones.", true);
+    msgLista("No se pudieron cargar las canciones.", true);
   }
-  canciones = error ? [] : data;
+  todasCanciones = error ? [] : data;
+  canciones = todasCanciones.filter((x) => !x.borrada_en);
   renderListaCanciones();
 }
 
 function renderListaCanciones() {
   const ul = $("canciones-lista");
   ul.innerHTML = "";
+  if (!canciones.length) {
+    ul.innerHTML = `<li class="vacio">Todavía no hay canciones.</li>`;
+    return;
+  }
   canciones.forEach((c) => {
     const li = document.createElement("li");
     li.dataset.id = c.id;
@@ -1096,17 +1802,19 @@ function renderListaCanciones() {
     asa.textContent = "⋮⋮";
     const txt = document.createElement("span");
     txt.className = "texto";
-    txt.textContent = tituloEnUnaLinea(c.titulo) + " ";
-    const k = claveCategoria(c);
-    const chip = document.createElement("span");
-    chip.className = `chip cat-${k}`;
-    chip.textContent = CATEGORIAS[k].nombre;
-    txt.appendChild(chip);
+    const nombre = document.createElement("span");
+    nombre.className = "nombre";
+    nombre.textContent = tituloEnUnaLinea(c.titulo);
+    const chips = document.createElement("span");
+    chips.className = "chips";
+    chips.innerHTML = chipsDe(c);
+    txt.append(nombre, chips);
     const acciones = document.createElement("span");
     acciones.className = "acciones";
     acciones.innerHTML = puedeEditar(c)
-      ? `<button type="button" class="btn mini secundario" data-accion="editar" data-id="${c.id}">Editar</button>` +
-        `<button type="button" class="btn mini secundario" data-accion="borrar" data-id="${c.id}">Borrar</button>`
+      ? btnIco("editar", c.id, "edit", "Editar") +
+        btnIco("duplicar", c.id, "content_copy", "Duplicar") +
+        btnIco("borrar", c.id, "delete_outline", tieneExtras ? "Mandar a la papelera" : "Borrar")
       : "";
     // solo el admin reordena el portafolio (cambia el orden de todas)
     if (isAdmin) li.append(asa, txt, acciones);
@@ -1115,46 +1823,82 @@ function renderListaCanciones() {
   });
 }
 
+function nuevaCancion() {
+  limpiarCancion();
+  $("t-cancion").textContent = "Nueva canción";
+  const bs = leerLS(BORRADOR_CANCION);
+  if (bs) {
+    aplicarCamposCancion(bs);
+    msgCancion("Recuperé lo que estabas escribiendo. Pulsa Limpiar si no lo quieres.");
+  } else msgCancion("");
+  mostrarVista("cancion");
+}
+
+async function traerCancion(id) {
+  const { data, error } = await sb.from("canciones").select("*").eq("id", id).single();
+  if (error || !data) {
+    msgLista("No se pudo cargar la canción.", true);
+    return null;
+  }
+  return data;
+}
+
 async function editarCancion(id) {
   const c0 = canciones.find((x) => x.id === id);
-  if (c0 && !puedeEditar(c0))
-    return msgCancion("Solo puedes editar las canciones que tú creaste.", true);
-  msgCancion("Cargando…");
-  const { data, error } = await sb
-    .from("canciones")
-    .select("*")
-    .eq("id", id)
-    .single();
-  if (error) return msgCancion("No se pudo cargar la canción.", true);
-
+  if (c0 && !puedeEditar(c0)) return msgLista("Solo puedes editar las canciones que tú creaste.", true);
+  msgLista("Cargando…");
+  const data = await traerCancion(id);
+  if (!data) return;
+  msgLista("");
+  limpiarCancion();
   editCancionId = id;
   $("c-categoria").value = claveCategoria(data);
   $("c-titulo").value = data.titulo || "";
   $("c-url").value = data.url || "";
   $("c-desc").value = data.descripcion || "";
   reiniciarHistorial();
-  $("c-guardar").textContent = "Guardar cambios";
-  msgCancion("Editando canción. Cambia lo que necesites y guarda.");
-  actualizarPreview();
-  $("admin").scrollTo({ top: 0, behavior: "smooth" });
+  aplicarEstado("c", data);
+  $("t-cancion").textContent = "Editar canción";
+  msgCancion("");
+  mostrarVista("cancion");
+  detectarSpotify(true);
+}
+
+async function duplicarCancion(id) {
+  const c0 = canciones.find((x) => x.id === id);
+  if (c0 && !puedeEditar(c0)) return msgLista("Solo puedes copiar las canciones que tú creaste.", true);
+  msgLista("Copiando…");
+  const data = await traerCancion(id);
+  if (!data) return;
+  msgLista("");
+  limpiarCancion();
+  $("c-categoria").value = claveCategoria(data);
+  $("c-titulo").value = data.titulo || "";
+  $("c-url").value = data.url || "";
+  $("c-desc").value = data.descripcion || "";
+  reiniciarHistorial();
+  $("t-cancion").textContent = "Nueva canción (copia)";
+  msgCancion(tieneExtras ? "Es una copia: cámbiala y publícala, o guárdala como borrador." : "Es una copia: cambia lo que quieras.");
+  mostrarVista("cancion");
+  detectarSpotify(true);
 }
 
 async function borrarCancion(id) {
   const c = canciones.find((x) => x.id === id);
-  if (c && !puedeEditar(c))
-    return msgCancion("Solo puedes borrar las canciones que tú creaste.", true);
+  if (c && !puedeEditar(c)) return msgLista("Solo puedes borrar las canciones que tú creaste.", true);
   const nombre = c ? tituloEnUnaLinea(c.titulo) : "";
-  if (!confirm(`¿Borrar la canción "${nombre}"? No se puede deshacer.`)) return;
-  const { data, error } = await sb
-    .from("canciones")
-    .delete()
-    .eq("id", id)
-    .select("id");
-  if (error || !data || !data.length)
-    return msgCancion("No se pudo borrar (¿tienes permisos de admin?).", true);
-  if (editCancionId === id) limpiarCancion();
-  await cargarCancionesAdmin();
-  msgCancion("Canción borrada.");
+  let q = sb.from("canciones");
+  if (tieneExtras) {
+    if (!confirm(`¿Mandar la canción "${nombre}" a la papelera? La puedes recuperar durante 30 días.`)) return;
+    q = q.update({ borrada_en: new Date().toISOString() });
+  } else {
+    if (!confirm(`¿Borrar la canción "${nombre}"? No se puede deshacer.`)) return;
+    q = q.delete();
+  }
+  const { data, error } = await q.eq("id", id).select("id");
+  if (error || !data || !data.length) return msgLista("No se pudo borrar (¿tienes permisos?).", true);
+  await refrescarAdmin();
+  msgLista(tieneExtras ? "Canción en la papelera ✓" : "Canción borrada.");
   refrescarPortafolio();
 }
 
@@ -1166,7 +1910,7 @@ async function guardarOrden(ids) {
     .filter((x) => actuales.get(x.id) !== x.orden);
   if (!cambios.length) return;
 
-  msgCancion("Guardando el orden…");
+  msgLista("Guardando el orden…");
   const resultados = await Promise.all(
     cambios.map((x) =>
       sb.from("canciones").update({ orden: x.orden }).eq("id", x.id).select("id"),
@@ -1174,13 +1918,15 @@ async function guardarOrden(ids) {
   );
   const fallo = resultados.some((r) => r.error || !r.data || !r.data.length);
   await cargarCancionesAdmin();
-  if (fallo) return msgCancion("No se pudo guardar el orden (¿eres el admin?).", true);
-  msgCancion("Orden guardado ✓");
+  if (fallo) return msgLista("No se pudo guardar el orden (¿eres el admin?).", true);
+  msgLista("Orden guardado ✓");
   refrescarPortafolio();
 }
 
 async function guardarCancion(e) {
   e.preventDefault();
+  const comoBorrador = forzarBorrador.c;
+  forzarBorrador.c = false;
   const eraNueva = !editCancionId;
   const fila = {
     categoria: $("c-categoria").value,
@@ -1191,6 +1937,9 @@ async function guardarCancion(e) {
   if (!fila.titulo) return msgCancion("Falta el título.", true);
   if (!/^https?:\/\//i.test(fila.url))
     return msgCancion("El link debe empezar por https://", true);
+  const est = leerEstado("c", comoBorrador);
+  if (est.error) return msgCancion(est.error, true);
+  Object.assign(fila, est.fila);
 
   $("c-guardar").disabled = true;
   let fallo = false;
@@ -1211,16 +1960,153 @@ async function guardarCancion(e) {
   $("c-guardar").disabled = false;
 
   if (fallo)
-    return msgCancion("No se pudo guardar (¿eres el admin? ¿ya ejecutaste canciones_categoria.sql?).", true);
+    return msgCancion("No se pudo guardar (¿eres el admin? ¿ya ejecutaste panel.sql?).", true);
 
   if (eraNueva) escribirLS(BORRADOR_CANCION, null);
-  const categoriaUsada = fila.categoria;
+  const como = fila.es_borrador
+    ? "Borrador guardado ✓"
+    : est.cuando
+      ? `Canción programada para ${fechaHora(est.cuando)} ✓`
+      : eraNueva
+        ? "Canción publicada ✓"
+        : "Cambios guardados ✓";
   limpiarCancion();
-  $("c-categoria").value = categoriaUsada;
-  await cargarCancionesAdmin();
-  msgCancion("Canción guardada ✓");
-  actualizarPreview();
+  mostrarVista("inicio");
+  mostrarTab("canciones");
+  msgLista(como);
+  await refrescarAdmin();
   refrescarPortafolio();
+}
+
+/* ---------- panel: autocompletar desde el link de Spotify ---------- */
+
+let timerSpotify = null;
+let ultimoSpotify = "";
+function detectarSpotify(sinRellenar = false) {
+  clearTimeout(timerSpotify);
+  const url = $("c-url").value.trim();
+  const caja = $("c-spotify");
+  const m = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]+)/);
+  if (!m) {
+    caja.classList.add("hidden");
+    ultimoSpotify = "";
+    return;
+  }
+  if (m[1] === ultimoSpotify && !sinRellenar) return;
+  timerSpotify = setTimeout(async () => {
+    try {
+      const r = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(`https://open.spotify.com/track/${m[1]}`));
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      ultimoSpotify = m[1];
+      if ($("c-url").value.trim() !== url) return; // cambió mientras cargaba
+      $("c-portada").src = j.thumbnail_url || "";
+      $("c-portada").classList.toggle("hidden", !j.thumbnail_url);
+      $("c-spotify-txt").textContent = `Spotify: «${j.title}»`;
+      caja.classList.remove("hidden");
+      if (!sinRellenar && !$("c-titulo").value.trim() && j.title) {
+        $("c-titulo").value = `${j.title} - `;
+        $("c-titulo").dispatchEvent(new Event("input", { bubbles: true }));
+        msgCancion("Puse el nombre de la canción. Falta escribir el artista después del guion.");
+      }
+    } catch {
+      caja.classList.add("hidden");
+    }
+  }, 450);
+}
+
+/* ---------- panel: papelera ---------- */
+
+function renderPapelera() {
+  const ul = $("papelera-lista");
+  const items = [
+    ...todasCartas.filter((x) => x.borrada_en).map((x) => ({ ...x, tipo: "carta" })),
+    ...todasCanciones.filter((x) => x.borrada_en).map((x) => ({ ...x, tipo: "cancion" })),
+  ].sort((a, b) => b.borrada_en.localeCompare(a.borrada_en));
+  ul.innerHTML = "";
+  if (!items.length) {
+    ul.innerHTML = `<li class="vacio">La papelera está vacía.</li>`;
+    return;
+  }
+  items.forEach((x) => {
+    const dias = Math.floor((Date.now() - new Date(x.borrada_en)) / 864e5);
+    const quedan = Math.max(0, 30 - dias);
+    const li = document.createElement("li");
+    const txt = document.createElement("span");
+    txt.className = "texto";
+    const nombre = document.createElement("span");
+    nombre.className = "nombre";
+    nombre.textContent = (x.tipo === "carta" ? "Carta " + etiquetaDe(x) : tituloEnUnaLinea(x.titulo));
+    const chips = document.createElement("span");
+    chips.className = "chips";
+    chips.innerHTML =
+      `<span class="chip est">${x.tipo === "carta" ? "Carta" : "Canción"}</span>` +
+      `<span class="chip est">${dias ? `hace ${dias} d` : "hoy"} · se elimina en ${quedan} d</span>`;
+    txt.append(nombre, chips);
+    const acciones = document.createElement("span");
+    acciones.className = "acciones";
+    acciones.innerHTML = puedeEditar(x)
+      ? btnIco("restaurar", x.id, "restore_from_trash", "Recuperar", x.tipo) +
+        btnIco("eliminar", x.id, "delete_forever", "Eliminar para siempre", x.tipo)
+      : "";
+    li.append(txt, acciones);
+    ul.appendChild(li);
+  });
+}
+
+async function accionPapelera(accion, tipo, id) {
+  const tabla = tipo === "carta" ? "cartas" : "canciones";
+  if (accion === "eliminar" && !confirm("¿Eliminar para siempre? No se puede deshacer.")) return;
+  const q = sb.from(tabla);
+  const { data, error } =
+    accion === "restaurar"
+      ? await q.update({ borrada_en: null }).eq("id", id).select("id")
+      : await q.delete().eq("id", id).select("id");
+  if (error || !data || !data.length) return msgLista("No se pudo completar (¿tienes permisos?).", true);
+  cache.delete(id);
+  await refrescarAdmin();
+  msgLista(accion === "restaurar" ? "Recuperado ✓" : "Eliminado.");
+  if (tipo === "carta") route();
+  else refrescarPortafolio();
+}
+
+async function vaciarPapelera() {
+  const n = $("papelera-lista").querySelectorAll("button[data-accion=eliminar]").length;
+  if (!n) return msgLista("La papelera ya está vacía.");
+  if (!confirm("¿Eliminar para siempre todo lo que hay en la papelera?")) return;
+  const r = await Promise.all([
+    sb.from("cartas").delete().not("borrada_en", "is", null),
+    sb.from("canciones").delete().not("borrada_en", "is", null),
+  ]);
+  await refrescarAdmin();
+  msgLista(r.some((x) => x.error) ? "No se pudo vaciar todo (¿tienes permisos?)." : "Papelera vaciada.", r.some((x) => x.error));
+}
+
+/* ---------- panel: copia de seguridad ---------- */
+
+async function descargarCopia() {
+  const m = $("mas-msg");
+  m.className = "ok";
+  m.textContent = "Preparando la copia…";
+  const [c, s] = await Promise.all([
+    sb.from("cartas").select("*").order("fecha", { ascending: true }).order("id", { ascending: true }),
+    sb.from("canciones").select("*").order("orden", { ascending: true }).order("id", { ascending: true }),
+  ]);
+  if (c.error || s.error) {
+    m.className = "error";
+    m.textContent = "No se pudo preparar la copia. Revisa tu conexión.";
+    return;
+  }
+  const copia = { version: 1, generada: new Date().toISOString(), cartas: c.data, canciones: s.data };
+  const blob = new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `copia-pagina-${hoyISO()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  m.textContent = `Copia descargada: ${c.data.length} cartas y ${s.data.length} canciones. Guárdala en un lugar privado.`;
 }
 
 /* --- historial para el botón "Deshacer" de la descripción --- */
@@ -1262,6 +2148,78 @@ function deshacerDescripcion() {
 }
 
 // Envuelve el texto seleccionado con una marca (** o __)
+// reduce la foto (máx. 1600 px, JPG) para ahorrar espacio y que cargue rápido
+async function reducirImagen(file, max = 1600) {
+  let origen, ancho, alto;
+  try {
+    origen = await createImageBitmap(file, { imageOrientation: "from-image" });
+    ancho = origen.width;
+    alto = origen.height;
+  } catch {
+    origen = await new Promise((ok, no) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = no;
+      i.src = URL.createObjectURL(file);
+    });
+    ancho = origen.naturalWidth;
+    alto = origen.naturalHeight;
+  }
+  const k = Math.min(1, max / Math.max(ancho, alto));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(ancho * k));
+  c.height = Math.max(1, Math.round(alto * k));
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(origen, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+}
+
+async function subirFoto(file) {
+  if (!file) return;
+  const btn = $("a-foto");
+  btn.disabled = true;
+  msgAdmin("Subiendo foto…");
+  try {
+    const blob = await reducirImagen(file);
+    if (!blob) throw new Error("imagen");
+    const ruta = `${miId}/${crypto.randomUUID()}.jpg`;
+    const { error } = await sb.storage.from("fotos").upload(ruta, blob, { contentType: "image/jpeg" });
+    if (error) throw error;
+    const { data } = sb.storage.from("fotos").getPublicUrl(ruta);
+    const t = $("a-texto");
+    const pos = t.selectionStart ?? t.value.length;
+    const antes = t.value.slice(0, pos);
+    const despues = t.value.slice(pos);
+    const ins = `${antes && !antes.endsWith("\n") ? "\n" : ""}![](${data.publicUrl})\n`;
+    t.value = antes + ins + despues;
+    t.setSelectionRange(antes.length + ins.length, antes.length + ins.length);
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    msgAdmin("Foto agregada ✓ Mírala en la vista previa.");
+  } catch (e) {
+    console.error(e);
+    msgAdmin("No se pudo subir la foto. ¿Ya ejecutaste fotos.sql? (máx. 5 MB, JPG/PNG/WebP)", true);
+  } finally {
+    btn.disabled = false;
+    $("a-foto-archivo").value = "";
+  }
+}
+
+function envolverEnCarta(marca) {
+  const t = $("a-texto");
+  const { selectionStart: s, selectionEnd: e, value: v } = t;
+  if (s === e) {
+    msgAdmin("Selecciona primero la frase que quieres resaltar.", true);
+    return;
+  }
+  t.value = v.slice(0, s) + marca + v.slice(s, e) + marca + v.slice(e);
+  t.focus();
+  t.setSelectionRange(s + marca.length, e + marca.length);
+  t.dispatchEvent(new Event("input", { bubbles: true }));
+  msgAdmin("");
+}
+
 function envolverSeleccion(marca) {
   const t = $("c-desc");
   const { selectionStart: s, selectionEnd: e, value: v } = t;
@@ -1362,7 +2320,9 @@ function conectarEventos() {
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     alternarMenu(false);
-    ocultarOverlay($("admin"));
+    // dentro de un editor, Escape vuelve a la lista; en la lista, cierra el panel
+    if (!$("admin").classList.contains("hidden") && vistaActual() !== "inicio") mostrarVista("inicio");
+    else ocultarOverlay($("admin"));
   });
 
   $("login-form").addEventListener("submit", async (e) => {
@@ -1388,10 +2348,67 @@ function conectarEventos() {
   });
 
   // pestañas y cierre del panel
-  $("tab-cartas").addEventListener("click", () => mostrarTab("cartas"));
-  $("tab-canciones").addEventListener("click", () => mostrarTab("canciones"));
+  ["cartas", "canciones", "papelera", "mas"].forEach((t) =>
+    $("tab-" + t).addEventListener("click", () => mostrarTab(t)),
+  );
   $("a-cerrar").addEventListener("click", () => ocultarOverlay($("admin")));
+  document.querySelectorAll("[data-volver]").forEach((b) =>
+    b.addEventListener("click", () => mostrarVista("inicio")),
+  );
+  $("nueva-carta").addEventListener("click", nuevaCarta);
+  $("nueva-cancion").addEventListener("click", nuevaCancion);
+  $("buscar-cartas").addEventListener("input", renderListaAdmin);
+  $("filtros-cartas").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-f]");
+    if (!b) return;
+    filtroCartas = b.dataset.f;
+    renderFiltros();
+    renderListaAdmin();
+  });
+  $("resumen").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-f]");
+    if (!b) return;
+    filtroCartas = b.dataset.f;
+    mostrarTab("cartas");
+    renderFiltros();
+    renderListaAdmin();
+  });
+  $("papelera-lista").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-accion]");
+    if (b) accionPapelera(b.dataset.accion, b.dataset.tipo, Number(b.dataset.id));
+  });
+  $("vaciar-papelera").addEventListener("click", vaciarPapelera);
+  $("descargar-copia").addEventListener("click", descargarCopia);
+  ["a", "c"].forEach((p) => {
+    $(`${p}-programar`).addEventListener("click", () => {
+      $(`${p}-estado`).value = $(`${p}-estado`).value === "programada" ? "ahora" : "programada";
+      alCambiarEstado(p);
+    });
+    $(`${p}-borrador`).addEventListener("click", () => {
+      forzarBorrador[p] = true;
+      $(p === "a" ? "admin-form" : "cancion-form").requestSubmit();
+    });
+  });
+  document.querySelectorAll("[data-seg] button").forEach((b) =>
+    b.addEventListener("click", () => {
+      const sel = $(b.parentElement.dataset.seg);
+      sel.value = b.dataset.v;
+      pintarSeg(sel.id);
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }),
+  );
+  $("a-negrilla").addEventListener("click", () => envolverEnCarta("**"));
+  $("a-foto").addEventListener("click", () => $("a-foto-archivo").click());
+  $("a-foto-archivo").addEventListener("change", (e) => subirFoto(e.target.files[0]));
+  $("a-texto").addEventListener("input", contarPalabras);
+  $("c-url").addEventListener("input", () => detectarSpotify());
+  $("c-url").addEventListener("change", () => detectarSpotify());
   iframe.addEventListener("load", visorListo);
+  $("reaccion-btn").addEventListener("click", alternarReaccion);
+  $("aviso-vivo").addEventListener("click", () => {
+    $("aviso-vivo").classList.remove("visible");
+    if (accionVivo) accionVivo();
+  });
 
   // vista previa y borrador: se actualizan al escribir en cualquiera de los dos formularios
   ["admin-form", "cancion-form"].forEach((id) => {
@@ -1410,6 +2427,8 @@ function conectarEventos() {
   $("admin-form").addEventListener("submit", guardar);
   $("a-limpiar").addEventListener("click", () => {
     limpiarFormulario();
+    $("a-fecha").value = hoyISO();
+    pintarSeg("a-categoria");
     escribirLS(BORRADOR_CARTA, null);
     msgAdmin("");
     actualizarPreview();
@@ -1425,6 +2444,7 @@ function conectarEventos() {
     if (!btn) return;
     const id = Number(btn.dataset.id);
     if (btn.dataset.accion === "editar") editar(id);
+    if (btn.dataset.accion === "duplicar") duplicarCarta(id);
     if (btn.dataset.accion === "borrar") borrar(id);
   });
 
@@ -1432,6 +2452,7 @@ function conectarEventos() {
   $("cancion-form").addEventListener("submit", guardarCancion);
   $("c-limpiar").addEventListener("click", () => {
     limpiarCancion();
+    pintarSeg("c-categoria");
     escribirLS(BORRADOR_CANCION, null);
     msgCancion("");
     actualizarPreview();
@@ -1449,6 +2470,7 @@ function conectarEventos() {
     if (!btn) return;
     const id = Number(btn.dataset.id);
     if (btn.dataset.accion === "editar") editarCancion(id);
+    if (btn.dataset.accion === "duplicar") duplicarCancion(id);
     if (btn.dataset.accion === "borrar") borrarCancion(id);
   });
   $("canciones-lista").addEventListener("pointerdown", iniciarArrastre);
@@ -1478,6 +2500,11 @@ async function iniciar() {
   sb.auth.onAuthStateChange((evento) => {
     if (evento === "SIGNED_OUT") mostrarLogin();
   });
+  try {
+    if ("serviceWorker" in navigator)
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+  } catch {}
+  if (!navigator.onLine) avisarSinConexion(true);
 }
 
 iniciar();

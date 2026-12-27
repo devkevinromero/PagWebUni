@@ -10,11 +10,11 @@ let html = fs.readFileSync(path.join(raiz, "index.html"), "utf8");
 
 const antes = html;
 // archivos de la raíz: se leen desde ../
-html = html.replace(/(href|src)="(style\.css|favicon-32\.png|icon-192\.png|apple-touch-icon\.png)"/g, '$1="../$2"');
+html = html.replace(/(href|src)="(style\.css|favicon-32\.png|icon-192\.png|apple-touch-icon\.png)((?:\?[^"]*)?)"/g, '$1="../$2$3"');
 // la muestra no es instalable ni usa el sistema de sesión real
 html = html.replace(/\s*<link rel="manifest"[^>]*>/g, "");
 html = html.replace(/\s*<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2"><\/script>/, "");
-html = html.replace('<script src="app.js"></script>', '<script src="muestra.js"></script>\n    <script src="../app.js"></script>');
+html = html.replace(/<script src="app\.js((?:\?[^"]*)?)"><\/script>/, '<script src="muestra.js"></script>\n    <script src="../app.js$1"></script>');
 // no aparecer en buscadores, y título distinto
 html = html.replace("<head>", '<head>\n    <meta name="robots" content="noindex, nofollow" />');
 html = html.replace(/<title>([^<]*)<\/title>/, (_, t) => `<title>${t} · muestra</title>`);
