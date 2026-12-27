@@ -763,3 +763,32 @@ iframe#viewer.cargando {
 .tabs { gap: 6px; }
 .tabs .pill { padding: 6px 11px; font-size: 13px; }
 #lista-msg:empty, #mas-msg:empty { display: none; }
+
+/* ---------- editor simplificado ---------- */
+.campo { display: flex; flex-direction: column; gap: 6px; }
+.rotulo { font-size: 13px; color: var(--suave); }
+.rotulo-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fmts { display: flex; gap: 6px; }
+.fmt { min-width: 34px; height: 30px; padding: 0 8px; border-radius: 10px; border: 1px solid #d6c4ee;
+  background: var(--papel); color: var(--morado); font-family: inherit; font-size: 14px; cursor: pointer; }
+.fmt:active { transform: scale(0.94); }
+.seg { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--neutro-activo); }
+.seg button { flex: 1; padding: 9px 10px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--suave); font-family: inherit; font-size: 14px; cursor: pointer; transition: background 0.25s, color 0.25s; }
+.seg button.activa { font-weight: bold; }
+.seg[data-seg$="categoria"] button[data-v="ella"].activa { background: var(--morado-pastel); color: #4a2f72; }
+.seg[data-seg$="categoria"] button[data-v="el"].activa { background: var(--azul-pastel); color: #35618f; }
+.pie-campo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  font-size: 12px; color: #8a7f70; }
+.ayuda-fmt { font-size: 12px; color: #8a7f70; text-align: right; flex: 1; line-height: 1.5; }
+.ayuda-fmt summary { cursor: pointer; }
+.mas-opc { border: 1px solid var(--borde); border-radius: 14px; padding: 4px 12px; background: #fdfaf4; }
+.mas-opc summary { cursor: pointer; color: var(--suave); font-size: 14px; padding: 8px 0; }
+.grupo-opc { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 12px; }
+.grupo-opc label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--suave); }
+.acciones-form { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.btn.grande { width: 100%; padding: 14px; font-size: 16px; }
+.secundarias { align-items: center; }
+.secundarias .btn { flex: 1; white-space: nowrap; }
+.enlace-btn { border: 0; background: none; color: #8a7f70; font-family: inherit; font-size: 13px;
+  text-decoration: underline; padding: 8px 6px; cursor: pointer; }

@@ -1164,6 +1164,9 @@ function mostrarVista(nombre) {
   el.classList.remove("entra");
   void el.offsetWidth;
   el.classList.add("entra");
+  pintarSeg("a-categoria");
+  pintarSeg("c-categoria");
+  contarPalabras();
   $("admin").scrollTop = 0;
   actualizarPreview();
 }
@@ -1408,9 +1411,13 @@ function guardarBorrador() {
 
 /* ---------- panel: estado (publicar ahora / borrador / programar) ---------- */
 
+const estadoInicial = { a: "publicada", c: "publicada" };
+const forzarBorrador = { a: false, c: false };
+
 function alCambiarEstado(p) {
   const est = $(`${p}-estado`).value;
   $(`${p}-prog-wrap`).classList.toggle("hidden", est !== "programada");
+  $(`${p}-programar`).textContent = est === "programada" ? "Quitar programación" : "Programar…";
   if (est === "programada" && !$(`${p}-prog`).value) {
     const m = new Date();
     m.setDate(m.getDate() + 1);
@@ -1421,29 +1428,30 @@ function alCambiarEstado(p) {
   else textoBotonCancion();
 }
 
-function textoBoton(est, editando, nombre) {
-  if (est === "borrador") return "Guardar borrador";
+function textoBoton(p, est, editando, nombre) {
   if (est === "programada") return `Programar ${nombre}`;
-  return editando ? "Guardar cambios" : `Publicar ${nombre}`;
+  return editando && estadoInicial[p] === "publicada" ? "Guardar cambios" : `Publicar ${nombre}`;
 }
 function textoBotonCarta() {
-  $("a-guardar").textContent = textoBoton($("a-estado").value, !!editId, "carta");
+  $("a-guardar").textContent = textoBoton("a", $("a-estado").value, !!editId, "carta");
 }
 function textoBotonCancion() {
-  $("c-guardar").textContent = textoBoton($("c-estado").value, !!editCancionId, "canción");
+  $("c-guardar").textContent = textoBoton("c", $("c-estado").value, !!editCancionId, "canción");
 }
 
 function aplicarEstado(p, item) {
   const e = item ? estadoDe(item) : "publicada";
-  $(`${p}-estado`).value = e === "borrador" ? "borrador" : e === "programada" ? "programada" : "ahora";
+  estadoInicial[p] = e;
+  // un borrador se "publica" con el botón principal; para seguir como borrador está "Guardar borrador"
+  $(`${p}-estado`).value = e === "programada" ? "programada" : "ahora";
   $(`${p}-prog`).value = e === "programada" ? aInputLocal(item.publicar_en) : "";
   alCambiarEstado(p);
 }
 
 // devuelve las columnas de estado para guardar, o un error en texto
-function leerEstado(p) {
+function leerEstado(p, comoBorrador = false) {
   if (!tieneExtras) return { fila: {} };
-  const est = $(`${p}-estado`).value;
+  const est = comoBorrador ? "borrador" : $(`${p}-estado`).value;
   if (est === "borrador") return { fila: { es_borrador: true, publicar_en: null } };
   if (est === "programada") {
     const v = $(`${p}-prog`).value;
@@ -1468,12 +1476,34 @@ function aplicarModo() {
   document.querySelectorAll("#admin-form [data-modo]").forEach((el) => {
     el.classList.toggle("hidden", el.dataset.modo !== modo);
   });
+  if (modo === "html") $("a-avanzado").open = true;
+}
+
+function contarPalabras() {
+  const t = $("a-texto").value.trim();
+  const n = t ? t.split(/\s+/).length : 0;
+  $("a-contador").textContent = `${n} ${n === 1 ? "palabra" : "palabras"}`;
+}
+
+// quien escribe casi siempre le escribe a la otra persona
+function categoriaPorDefecto() {
+  return isAdmin ? "ella" : "el";
+}
+
+function pintarSeg(idSelect) {
+  const v = $(idSelect).value;
+  document.querySelectorAll(`[data-seg="${idSelect}"] button`).forEach((b) => {
+    b.classList.toggle("activa", b.dataset.v === v);
+    b.setAttribute("aria-pressed", b.dataset.v === v ? "true" : "false");
+  });
 }
 
 function limpiarFormulario() {
   editId = null;
   $("admin-form").reset();
+  $("a-categoria").value = categoriaPorDefecto();
   aplicarModo();
+  contarPalabras();
   aplicarEstado("a", null);
 }
 
@@ -1598,12 +1628,8 @@ async function duplicarCarta(id) {
   llenarFormularioCarta(data);
   $("a-fecha").value = hoyISO();
   $("a-etiqueta").value = "";
-  if (tieneExtras) {
-    $("a-estado").value = "borrador";
-    alCambiarEstado("a");
-  }
   $("t-carta").textContent = "Nueva carta (copia)";
-  msgAdmin(tieneExtras ? "Es una copia: cambia lo que quieras. Se guarda como borrador." : "Es una copia: cambia lo que quieras.");
+  msgAdmin(tieneExtras ? "Es una copia: cámbiala y publícala, o guárdala como borrador." : "Es una copia: cambia lo que quieras.");
   mostrarVista("carta");
 }
 
@@ -1629,6 +1655,8 @@ async function borrar(id) {
 
 async function guardar(e) {
   e.preventDefault();
+  const comoBorrador = forzarBorrador.a;
+  forzarBorrador.a = false;
   const modo = $("a-modo").value;
   const esTexto = modo === "texto";
   const eraNueva = !editId;
@@ -1649,7 +1677,7 @@ async function guardar(e) {
   if (esTexto && !fila.texto) return msgAdmin("Falta el texto de la carta.", true);
   if (!esTexto && !(fila.html || "").trim())
     return msgAdmin("Falta el código de la carta.", true);
-  const est = leerEstado("a");
+  const est = leerEstado("a", comoBorrador);
   if (est.error) return msgAdmin(est.error, true);
   Object.assign(fila, est.fila);
 
@@ -1700,6 +1728,7 @@ function msgCancion(texto, esError = false) {
 function limpiarCancion() {
   editCancionId = null;
   $("cancion-form").reset();
+  $("c-categoria").value = categoriaPorDefecto();
   $("c-spotify").classList.add("hidden");
   reiniciarHistorial();
   aplicarEstado("c", null);
@@ -1827,12 +1856,8 @@ async function duplicarCancion(id) {
   $("c-url").value = data.url || "";
   $("c-desc").value = data.descripcion || "";
   reiniciarHistorial();
-  if (tieneExtras) {
-    $("c-estado").value = "borrador";
-    alCambiarEstado("c");
-  }
   $("t-cancion").textContent = "Nueva canción (copia)";
-  msgCancion(tieneExtras ? "Es una copia: cambia lo que quieras. Se guarda como borrador." : "Es una copia: cambia lo que quieras.");
+  msgCancion(tieneExtras ? "Es una copia: cámbiala y publícala, o guárdala como borrador." : "Es una copia: cambia lo que quieras.");
   mostrarVista("cancion");
   detectarSpotify(true);
 }
@@ -1879,6 +1904,8 @@ async function guardarOrden(ids) {
 
 async function guardarCancion(e) {
   e.preventDefault();
+  const comoBorrador = forzarBorrador.c;
+  forzarBorrador.c = false;
   const eraNueva = !editCancionId;
   const fila = {
     categoria: $("c-categoria").value,
@@ -1889,7 +1916,7 @@ async function guardarCancion(e) {
   if (!fila.titulo) return msgCancion("Falta el título.", true);
   if (!/^https?:\/\//i.test(fila.url))
     return msgCancion("El link debe empezar por https://", true);
-  const est = leerEstado("c");
+  const est = leerEstado("c", comoBorrador);
   if (est.error) return msgCancion(est.error, true);
   Object.assign(fila, est.fila);
 
@@ -2100,6 +2127,20 @@ function deshacerDescripcion() {
 }
 
 // Envuelve el texto seleccionado con una marca (** o __)
+function envolverEnCarta(marca) {
+  const t = $("a-texto");
+  const { selectionStart: s, selectionEnd: e, value: v } = t;
+  if (s === e) {
+    msgAdmin("Selecciona primero la frase que quieres resaltar.", true);
+    return;
+  }
+  t.value = v.slice(0, s) + marca + v.slice(s, e) + marca + v.slice(e);
+  t.focus();
+  t.setSelectionRange(s + marca.length, e + marca.length);
+  t.dispatchEvent(new Event("input", { bubbles: true }));
+  msgAdmin("");
+}
+
 function envolverSeleccion(marca) {
   const t = $("c-desc");
   const { selectionStart: s, selectionEnd: e, value: v } = t;
@@ -2259,8 +2300,26 @@ function conectarEventos() {
   });
   $("vaciar-papelera").addEventListener("click", vaciarPapelera);
   $("descargar-copia").addEventListener("click", descargarCopia);
-  $("a-estado").addEventListener("change", () => alCambiarEstado("a"));
-  $("c-estado").addEventListener("change", () => alCambiarEstado("c"));
+  ["a", "c"].forEach((p) => {
+    $(`${p}-programar`).addEventListener("click", () => {
+      $(`${p}-estado`).value = $(`${p}-estado`).value === "programada" ? "ahora" : "programada";
+      alCambiarEstado(p);
+    });
+    $(`${p}-borrador`).addEventListener("click", () => {
+      forzarBorrador[p] = true;
+      $(p === "a" ? "admin-form" : "cancion-form").requestSubmit();
+    });
+  });
+  document.querySelectorAll("[data-seg] button").forEach((b) =>
+    b.addEventListener("click", () => {
+      const sel = $(b.parentElement.dataset.seg);
+      sel.value = b.dataset.v;
+      pintarSeg(sel.id);
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }),
+  );
+  $("a-negrilla").addEventListener("click", () => envolverEnCarta("**"));
+  $("a-texto").addEventListener("input", contarPalabras);
   $("c-url").addEventListener("input", () => detectarSpotify());
   $("c-url").addEventListener("change", () => detectarSpotify());
   iframe.addEventListener("load", visorListo);
@@ -2288,6 +2347,7 @@ function conectarEventos() {
   $("a-limpiar").addEventListener("click", () => {
     limpiarFormulario();
     $("a-fecha").value = hoyISO();
+    pintarSeg("a-categoria");
     escribirLS(BORRADOR_CARTA, null);
     msgAdmin("");
     actualizarPreview();
@@ -2311,6 +2371,7 @@ function conectarEventos() {
   $("cancion-form").addEventListener("submit", guardarCancion);
   $("c-limpiar").addEventListener("click", () => {
     limpiarCancion();
+    pintarSeg("c-categoria");
     escribirLS(BORRADOR_CANCION, null);
     msgCancion("");
     actualizarPreview();

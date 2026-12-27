@@ -20,7 +20,7 @@
       href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=panel1" />
+    <link rel="stylesheet" href="style.css?v=panel2" />
   </head>
   <body class="bloqueado">
     <!-- INICIO DE SESIÓN -->
@@ -186,53 +186,38 @@
             <h2 id="t-carta">Nueva carta</h2>
           </div>
           <form id="admin-form" class="panel">
-            <label>
-              Para quién
-              <select id="a-categoria">
+            <div class="campo">
+              <span class="rotulo">Para quién</span>
+              <div class="seg" data-seg="a-categoria">
+                <button type="button" data-v="ella">Para ella</button>
+                <button type="button" data-v="el">Para él</button>
+              </div>
+              <select id="a-categoria" class="hidden" tabindex="-1" aria-hidden="true">
                 <option value="ella">Para ella</option>
                 <option value="el">Para él</option>
               </select>
-            </label>
+            </div>
 
-            <label>
-              Tipo de carta
-              <select id="a-modo">
-                <option value="texto">Solo texto (con el diseño de siempre)</option>
-                <option value="html">HTML completo (diseño propio)</option>
-              </select>
-            </label>
-
-            <label>
-              Fecha (ordena la carta en el menú)
-              <input type="date" id="a-fecha" required />
-            </label>
-            <label>
-              Etiqueta del menú (opcional)
-              <input type="text" id="a-etiqueta" placeholder="ej. 00-00-0000" />
-            </label>
-
-            <!-- MODO: SOLO TEXTO -->
+            <!-- MODO: SOLO TEXTO (lo normal) -->
             <div class="grupo" data-modo="texto">
-              <label>
-                Fecha que se muestra en la carta (opcional)
-                <input
-                  type="text"
-                  id="a-fecha-mostrar"
-                  placeholder="Si la dejas vacía se usa la fecha de arriba (13-07-2026)"
-                />
-              </label>
-              <label>
-                Texto de la carta
-                <textarea id="a-texto" rows="12"></textarea>
-              </label>
+              <div class="campo">
+                <div class="rotulo-fila">
+                  <label for="a-texto" class="rotulo">Carta</label>
+                  <button type="button" class="fmt" id="a-negrilla" title="Negrilla: selecciona una frase y toca"><b>B</b></button>
+                </div>
+                <textarea id="a-texto" rows="11" placeholder="Escribe aquí…"></textarea>
+                <div class="pie-campo">
+                  <span id="a-contador">0 palabras</span>
+                  <details class="ayuda-fmt">
+                    <summary>Formato</summary>
+                    **negrilla** · [texto](https://enlace) · ![descripción](https://direccion-de-la-imagen) · cada Enter es un salto de línea
+                  </details>
+                </div>
+              </div>
               <label>
                 Despedida
                 <input type="text" id="a-despedida" placeholder="ej. Vuelve pronto <3" />
               </label>
-              <p class="ayuda">
-                Cada Enter es un salto de línea. **negrilla** · Links: [texto](https://enlace) ·
-                Imágenes: ![descripción](https://direccion-de-la-imagen)
-              </p>
             </div>
 
             <!-- MODO: HTML COMPLETO -->
@@ -251,29 +236,53 @@
               </label>
             </div>
 
-            <div class="estado solo-extras">
-              <label>
-                ¿Cuándo se publica?
-                <select id="a-estado">
-                  <option value="ahora">Publicar ahora (y avisar por correo)</option>
-                  <option value="borrador">Guardar como borrador (nadie más la ve)</option>
-                  <option value="programada">Programar para una fecha y hora</option>
-                </select>
-              </label>
-              <label id="a-prog-wrap" class="hidden">
-                Se publica el
-                <input type="datetime-local" id="a-prog" />
-              </label>
-            </div>
+            <label>
+              Fecha de la carta
+              <input type="date" id="a-fecha" required />
+            </label>
+
+            <details class="mas-opc" id="a-avanzado">
+              <summary>Más opciones</summary>
+              <div class="grupo-opc">
+                <label>
+                  Etiqueta del menú (si la dejas vacía se usa la fecha)
+                  <input type="text" id="a-etiqueta" placeholder="ej. 00-00-0000" />
+                </label>
+                <label data-modo="texto">
+                  Fecha que se muestra dentro de la carta
+                  <input type="text" id="a-fecha-mostrar" placeholder="Si la dejas vacía se usa la fecha de arriba" />
+                </label>
+                <label>
+                  Tipo de carta
+                  <select id="a-modo">
+                    <option value="texto">Solo texto (con el diseño de siempre)</option>
+                    <option value="html">HTML completo (diseño propio)</option>
+                  </select>
+                </label>
+              </div>
+            </details>
 
             <details class="vista" id="prev-carta-det">
               <summary>Vista previa</summary>
               <iframe id="prev-carta" title="Vista previa de la carta" sandbox=""></iframe>
             </details>
 
-            <div class="fila">
-              <button type="submit" class="btn" id="a-guardar">Publicar carta</button>
-              <button type="button" class="btn secundario" id="a-limpiar">Limpiar</button>
+            <select id="a-estado" class="hidden" tabindex="-1" aria-hidden="true">
+              <option value="ahora">ahora</option>
+              <option value="programada">programada</option>
+            </select>
+            <label id="a-prog-wrap" class="hidden">
+              Se publica el
+              <input type="datetime-local" id="a-prog" />
+            </label>
+
+            <div class="acciones-form">
+              <button type="submit" class="btn grande" id="a-guardar">Publicar carta</button>
+              <div class="fila secundarias">
+                <button type="button" class="btn secundario solo-extras" id="a-borrador">Guardar borrador</button>
+                <button type="button" class="btn secundario solo-extras" id="a-programar">Programar…</button>
+                <button type="button" class="enlace-btn" id="a-limpiar">Limpiar</button>
+              </div>
             </div>
             <p id="admin-msg" class="error"></p>
           </form>
@@ -286,13 +295,17 @@
             <h2 id="t-cancion">Nueva canción</h2>
           </div>
           <form id="cancion-form" class="panel">
-            <label>
-              Para quién
-              <select id="c-categoria">
+            <div class="campo">
+              <span class="rotulo">Para quién</span>
+              <div class="seg" data-seg="c-categoria">
+                <button type="button" data-v="ella">Para ella</button>
+                <button type="button" data-v="el">Para él</button>
+              </div>
+              <select id="c-categoria" class="hidden" tabindex="-1" aria-hidden="true">
                 <option value="ella">Para ella</option>
                 <option value="el">Para él</option>
               </select>
-            </label>
+            </div>
             <label>
               Link de la canción en Spotify
               <input type="url" id="c-url" placeholder="https://open.spotify.com/track/..." />
@@ -305,34 +318,22 @@
               Título (Enter = salto de línea)
               <textarea id="c-titulo" rows="2" placeholder="ej. Fix you - Coldplay"></textarea>
             </label>
-            <label>
-              Descripción
-              <textarea id="c-desc" rows="12"></textarea>
-            </label>
-            <div class="fila">
-              <button type="button" class="btn secundario" id="c-negrilla"><b>B</b> Negrilla</button>
-              <button type="button" class="btn secundario" id="c-subrayado"><u>U</u> Subrayado</button>
-              <button type="button" class="btn secundario" id="c-deshacer">↶ Deshacer</button>
-            </div>
-            <p class="ayuda">
-              Selecciona una frase y toca el botón, o escribe las marcas:
-              **negrilla** · __subrayado__ · **__ambos__**. Cada Enter es un
-              salto de línea.
-            </p>
-
-            <div class="estado solo-extras">
-              <label>
-                ¿Cuándo se publica?
-                <select id="c-estado">
-                  <option value="ahora">Publicar ahora (y avisar por correo)</option>
-                  <option value="borrador">Guardar como borrador (nadie más la ve)</option>
-                  <option value="programada">Programar para una fecha y hora</option>
-                </select>
-              </label>
-              <label id="c-prog-wrap" class="hidden">
-                Se publica el
-                <input type="datetime-local" id="c-prog" />
-              </label>
+            <div class="campo">
+              <div class="rotulo-fila">
+                <label for="c-desc" class="rotulo">Descripción</label>
+                <span class="fmts">
+                  <button type="button" class="fmt" id="c-negrilla" title="Negrilla"><b>B</b></button>
+                  <button type="button" class="fmt" id="c-subrayado" title="Subrayado"><u>U</u></button>
+                  <button type="button" class="fmt" id="c-deshacer" title="Deshacer">↶</button>
+                </span>
+              </div>
+              <textarea id="c-desc" rows="10"></textarea>
+              <div class="pie-campo">
+                <details class="ayuda-fmt">
+                  <summary>Formato</summary>
+                  Selecciona una frase y toca B o U, o escribe **negrilla** · __subrayado__ · cada Enter es un salto de línea
+                </details>
+              </div>
             </div>
 
             <details class="vista" id="prev-cancion-det">
@@ -340,9 +341,22 @@
               <iframe id="prev-cancion" title="Vista previa de la canción" sandbox=""></iframe>
             </details>
 
-            <div class="fila">
-              <button type="submit" class="btn" id="c-guardar">Publicar canción</button>
-              <button type="button" class="btn secundario" id="c-limpiar">Limpiar</button>
+            <select id="c-estado" class="hidden" tabindex="-1" aria-hidden="true">
+              <option value="ahora">ahora</option>
+              <option value="programada">programada</option>
+            </select>
+            <label id="c-prog-wrap" class="hidden">
+              Se publica el
+              <input type="datetime-local" id="c-prog" />
+            </label>
+
+            <div class="acciones-form">
+              <button type="submit" class="btn grande" id="c-guardar">Publicar canción</button>
+              <div class="fila secundarias">
+                <button type="button" class="btn secundario solo-extras" id="c-borrador">Guardar borrador</button>
+                <button type="button" class="btn secundario solo-extras" id="c-programar">Programar…</button>
+                <button type="button" class="enlace-btn" id="c-limpiar">Limpiar</button>
+              </div>
             </div>
             <p id="cancion-msg" class="error"></p>
           </form>
@@ -352,6 +366,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=panel1"></script>
+    <script src="app.js?v=panel2"></script>
   </body>
 </html>

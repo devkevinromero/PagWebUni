@@ -12,3 +12,7 @@ PANEL DE ADMINISTRAR NUEVO (27 dic 2026)
 - Lista primero (resumen, buscador, filtros) y editor en pantalla aparte; papelera 30 días; borradores;
   duplicar; programar envío; autocompletar canción desde el link de Spotify; descargar copia.
 - Requiere ejecutar panel.sql en Supabase (sin eso el panel funciona como antes, sin papelera/borradores/programar).
+
+EDITOR SIMPLIFICADO (27 dic 2026)
+- Carta: Para quién (2 botones) · texto · despedida · fecha. Etiqueta, fecha mostrada y tipo HTML están en "Más opciones".
+- Botón principal "Publicar"; secundarios "Guardar borrador" y "Programar…".
