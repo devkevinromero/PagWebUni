@@ -1751,6 +1751,8 @@ function limpiarCancion() {
   $("cancion-form").reset();
   $("c-categoria").value = categoriaPorDefecto();
   $("c-spotify").classList.add("hidden");
+  ultimoSpotify = "";
+  tituloAuto = "";
   reiniciarHistorial();
   aplicarEstado("c", null);
 }
@@ -2049,6 +2051,19 @@ async function copiarPrompt() {
 
 let timerSpotify = null;
 let ultimoSpotify = "";
+let tituloAuto = ""; // el último título que se puso solo: si lo cambias a mano, ya no se toca
+
+// nombre y artista desde una función de tu Supabase (Spotify no deja leerlos desde el navegador)
+async function infoSpotify(id) {
+  try {
+    const { data, error } = await sb.functions.invoke("spotify-info", { body: { id } });
+    if (error || !data || !data.titulo) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 function detectarSpotify(sinRellenar = false) {
   clearTimeout(timerSpotify);
   const url = $("c-url").value.trim();
@@ -2061,24 +2076,38 @@ function detectarSpotify(sinRellenar = false) {
   }
   if (m[1] === ultimoSpotify && !sinRellenar) return;
   timerSpotify = setTimeout(async () => {
-    try {
-      const r = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(`https://open.spotify.com/track/${m[1]}`));
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      ultimoSpotify = m[1];
-      if ($("c-url").value.trim() !== url) return; // cambió mientras cargaba
-      $("c-portada").src = j.thumbnail_url || "";
-      $("c-portada").classList.toggle("hidden", !j.thumbnail_url);
-      $("c-spotify-txt").textContent = `Spotify: «${j.title}»`;
-      caja.classList.remove("hidden");
-      if (!sinRellenar && !$("c-titulo").value.trim() && j.title) {
-        $("c-titulo").value = `${j.title} - `;
-        $("c-titulo").dispatchEvent(new Event("input", { bubbles: true }));
-        msgCancion("Puse el nombre de la canción. Falta escribir el artista después del guion.");
-      }
-    } catch {
+    const [oembed, info] = await Promise.all([
+      fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(`https://open.spotify.com/track/${m[1]}`))
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      infoSpotify(m[1]),
+    ]);
+    if ($("c-url").value.trim() !== url) return; // cambió mientras cargaba
+    const nombre = (info && info.titulo) || (oembed && oembed.title) || "";
+    if (!nombre) {
       caja.classList.add("hidden");
+      return;
     }
+    ultimoSpotify = m[1];
+    const portada = (oembed && oembed.thumbnail_url) || (info && info.imagen) || "";
+    const artista = (info && info.artista) || "";
+    $("c-portada").src = portada;
+    $("c-portada").classList.toggle("hidden", !portada);
+    $("c-spotify-txt").textContent = `Spotify: «${nombre}»${artista ? " · " + artista : ""}`;
+    caja.classList.remove("hidden");
+
+    if (sinRellenar) return;
+    const t = $("c-titulo");
+    // solo se escribe si el título está vacío o es el que se puso solo antes
+    if (t.value.trim() && t.value !== tituloAuto) return;
+    tituloAuto = artista ? `${nombre} - ${artista}` : `${nombre} - `;
+    t.value = tituloAuto;
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    msgCancion(
+      artista
+        ? "Puse el nombre y el artista ✓ Ya puedes copiar el prompt."
+        : "Puse el nombre de la canción. Falta escribir el artista después del guion.",
+    );
   }, 450);
 }
 
