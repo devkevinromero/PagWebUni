@@ -179,7 +179,7 @@ p {
 }
 .pie { display: none; align-items: center; gap: 10px; margin: 6px -6px 6px; }
 body.con-estados .pie { display: flex; }
-.pie .mg { display: flex; align-items: center; justify-content: center; width: 40px; height: 36px; border: 0; background: transparent; border-radius: 999px; cursor: pointer; padding: 0; }
+.pie .mg { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 40px; height: 36px; padding: 0 8px; font-family: 'Courier New', Courier, monospace; font-size: 13px; font-weight: bold; color: #b0283f; border: 0; background: transparent; border-radius: 999px; cursor: pointer; }
 .pie .mg:active { background: #f7e6e8; }
 .corazon { width: 22px; height: 22px; fill: none; stroke: #d23b52; stroke-width: 2; stroke-linejoin: round; transition: fill 0.25s ease; }
 .mg.activa .corazon { fill: #d23b52; }
@@ -703,7 +703,7 @@ function htmlPortafolio(lista) {
           ? `<p class="desc">${formatoDescripcion(c.descripcion)}</p>`
           : "") +
         (c.id
-          ? `<div class="pie"><button type="button" class="mg" aria-pressed="false" aria-label="Me gusta">${SVG_CORAZON}</button>` +
+          ? `<div class="pie"><button type="button" class="mg" aria-pressed="false" aria-label="Me gusta">${SVG_CORAZON}<span class="n"></span></button>` +
             `<span class="otro"></span><span class="chulos" data-n="0"></span></div>`
           : "") +
         `</article>`
@@ -742,7 +742,7 @@ function htmlPortafolio(lista) {
     `<script>(function(){var C1=${JSON.stringify(SVG_CHULO_1)},C2=${JSON.stringify(SVG_CHULO_2)},T={1:"Enviada",2:"Recibida",3:"Leída"},est={},nombre="";` +
     `function pintar(){document.body.classList.add("con-estados");document.querySelectorAll(".tarjeta[data-id]").forEach(function(t){var s=est[t.dataset.id];if(!s)return;` +
     `var b=t.querySelector(".mg");b.classList.toggle("activa",!!s.mio);b.setAttribute("aria-pressed",s.mio?"true":"false");` +
-    `t.querySelector(".otro").textContent=s.otra?"A "+nombre+" le gustó ♥":"";` +
+    `t.querySelector(".otro").textContent=s.txt||"";b.querySelector(".n").textContent=s.cnt||"";` +
     `var c=t.querySelector(".chulos");c.dataset.n=s.n||0;c.innerHTML=s.n==1?C1:s.n>1?C2:"";c.title=T[s.n]||""})}` +
     `window.addEventListener("message",function(e){var m=e.data;if(!m||m.app!=="pw"||m.t!=="estado")return;est=m.items||{};nombre=m.nombre||"";pintar()});` +
     `document.addEventListener("click",function(e){var b=e.target.closest(".mg");if(!b)return;var t=b.closest(".tarjeta");` +
@@ -980,6 +980,17 @@ async function cargarEstados() {
   }
 }
 
+// cuántos corazones tiene (0-2) y quién lo dio, dicho con claridad
+function resumenGusto(tipo, id, item) {
+  const k = kk(tipo, id);
+  const mia = est.gMios.has(k);
+  const otra = est.gOtra.has(k);
+  const otro = nombreOtra();
+  const cnt = (mia ? 1 : 0) + (otra ? 1 : 0);
+  const txt = mia && otra ? "A los dos les gustó ♥" : otra ? `A ${otro} le gustó ♥` : esMio(item) ? `${otro} aún no le da ♥` : "";
+  return { mia, otra, cnt, txt };
+}
+
 // 1 = enviado (un chulo gris) · 2 = recibido (dos grises) · 3 = leído (dos rojos oscuros)
 function nivelChulos(tipo, id) {
   const r = est.otra.get(kk(tipo, id));
@@ -1067,14 +1078,15 @@ function pintarBarra() {
   document.body.classList.toggle("con-barra", !!c);
   caja.classList.toggle("visible", !!c);
   if (!c) return;
-  const k = kk("carta", barra.id);
-  const mia = est.gMios.has(k);
+  const g = resumenGusto("carta", barra.id, c);
+  const mia = g.mia;
   $("reaccion-btn").classList.toggle("activa", mia);
   $("reaccion-btn").setAttribute("aria-pressed", String(mia));
   $("reaccion-btn").setAttribute("aria-label", mia ? "Quitar me gusta" : "Me gusta");
+  $("reaccion-n").textContent = g.cnt || "";
   const otro = $("reaccion-otro");
-  otro.textContent = est.gOtra.has(k) ? `A ${nombreOtra()} le gustó ♥` : "";
-  otro.classList.toggle("hay", est.gOtra.has(k));
+  otro.textContent = g.txt;
+  otro.classList.toggle("hay", !!g.txt);
   const ch = $("chulos");
   const n = esMio(c) ? nivelChulos("carta", barra.id) : 0;
   ch.dataset.n = n;
@@ -1102,8 +1114,8 @@ function enviarEstadoPortafolio() {
   const items = {};
   if (est.ok)
     portafolioItems.forEach((c) => {
-      const k = kk("cancion", c.id);
-      items[c.id] = { mio: est.gMios.has(k), otra: est.gOtra.has(k), n: esMio(c) ? nivelChulos("cancion", c.id) : 0 };
+      const g = resumenGusto("cancion", c.id, c);
+      items[c.id] = { mio: g.mia, cnt: g.cnt, txt: g.txt, n: esMio(c) ? nivelChulos("cancion", c.id) : 0 };
     });
   try {
     iframe.contentWindow.postMessage({ app: "pw", t: "estado", items, nombre: nombreOtra() }, "*");
