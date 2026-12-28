@@ -617,18 +617,20 @@ iframe#viewer.cargando {
 
 
 /* ===================================================
-   Reacción con corazón en las cartas
+   Barra de la carta: corazón (me gusta) a la izquierda,
+   chulitos tipo WhatsApp (enviada / recibida / leída) a la derecha
    =================================================== */
 .reaccion {
   position: fixed;
   left: 50%;
-  bottom: 16px;
+  bottom: 12px;
   z-index: 996;
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: calc(100% - 32px);
-  padding: 5px 6px;
+  gap: 8px;
+  width: min(calc(100% - 28px), 380px);
+  box-sizing: border-box;
+  padding: 3px 14px 3px 6px;
   border-radius: 999px;
   background: var(--papel);
   border: 1px solid var(--borde);
@@ -643,41 +645,59 @@ iframe#viewer.cargando {
   transform: translate(-50%, 0);
   pointer-events: auto;
 }
+/* la carta no queda tapada por la barra */
+body.con-barra iframe#viewer { height: calc(100% - 52px); }
 .reaccion-btn {
-  white-space: nowrap;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
+  justify-content: center;
+  width: 42px;
+  height: 38px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--suave);
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 13px;
   cursor: pointer;
-  transition: background 0.25s, color 0.25s;
+  transition: background 0.25s;
 }
-.reaccion-btn:hover { background: #f6f0e6; }
-.reaccion-btn.activa { background: var(--morado-pastel); color: #4a2f72; font-weight: bold; }
-.reaccion-corazon { font-size: 18px; line-height: 1; }
-.reaccion-btn.activa .reaccion-corazon { color: #b86fd6; }
+.reaccion-btn:active { background: #f7e6e8; }
+.corazon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #d23b52;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill 0.25s ease;
+}
+.reaccion-btn.activa .corazon { fill: #d23b52; }
 @keyframes pop {
   0% { transform: scale(1); }
   40% { transform: scale(1.35); }
   100% { transform: scale(1); }
 }
-.reaccion-btn.pop .reaccion-corazon { animation: pop 0.5s cubic-bezier(0.34, 1.6, 0.5, 1); }
+.reaccion-btn.pop .corazon { animation: pop 0.5s cubic-bezier(0.34, 1.6, 0.5, 1); }
 .reaccion-otro {
-  display: none;
-  padding-right: 12px;
+  flex: 1;
+  min-width: 0;
   font-family: 'Courier New', Courier, monospace;
   font-size: 12px;
   color: var(--suave);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
 }
-.reaccion-otro.hay { display: block; animation: aparecerR 0.4s ease both; }
-@keyframes aparecerR { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+.reaccion-otro.hay { opacity: 1; transition: opacity 0.4s ease; }
+.chulos {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  color: #a39a8d;
+  transition: color 0.5s ease;
+}
+.chulos svg { height: 12px; width: auto; display: block; }
+.chulos[data-n="3"] { color: #9b1c31; }
 @media (prefers-reduced-motion: reduce) {
   .reaccion { transition: opacity 0.2s; }
 }
@@ -831,7 +851,6 @@ iframe#viewer.cargando {
     -webkit-backdrop-filter: blur(12px) saturate(1.2);
     backdrop-filter: blur(12px) saturate(1.2);
   }
-  .reaccion-btn { background: rgba(255, 255, 255, 0.55); }
   /* encabezado del panel de administrar: queda fijo y las listas pasan difuminadas por debajo */
   .vista-adm > .admin-cab {
     position: sticky;

@@ -177,6 +177,18 @@ p {
   font-size: 12px;
   font-weight: bold;
 }
+.pie { display: none; align-items: center; gap: 10px; margin: 6px -6px 6px; }
+body.con-estados .pie { display: flex; }
+.pie .mg { display: flex; align-items: center; justify-content: center; width: 40px; height: 36px; border: 0; background: transparent; border-radius: 999px; cursor: pointer; padding: 0; }
+.pie .mg:active { background: #f7e6e8; }
+.corazon { width: 22px; height: 22px; fill: none; stroke: #d23b52; stroke-width: 2; stroke-linejoin: round; transition: fill 0.25s ease; }
+.mg.activa .corazon { fill: #d23b52; }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.mg.pop .corazon { animation: pop 0.5s cubic-bezier(0.34, 1.6, 0.5, 1); }
+.pie .otro { flex: 1; min-width: 0; font-family: 'Courier New', Courier, monospace; font-size: 12px; color: #8a7f70; }
+.chulos { display: flex; align-items: center; margin-left: auto; color: #a39a8d; transition: color 0.5s ease; }
+.chulos svg { height: 12px; width: auto; display: block; }
+.chulos[data-n="3"] { color: #9b1c31; }
 .tarjeta.cat-ella { border-left: 4px solid #b39ddb; }
 .tarjeta.cat-el { border-left: 4px solid #90b8e3; }
 .etiquetas {
@@ -675,7 +687,7 @@ function htmlPortafolio(lista) {
       const k = claveCategoria(c);
       const pista = ((c.url || "").match(/\/track\/([A-Za-z0-9]+)/) || [])[1] || "";
       return (
-        `<article class="tarjeta cat-${k}" data-cat="${k}"${pista ? ` data-track="${pista}"` : ""} style="--i:${Math.min(i, 8)}">` +
+        `<article class="tarjeta cat-${k}" data-cat="${k}"${c.id ? ` data-id="${c.id}"` : ""}${pista ? ` data-track="${pista}"` : ""} style="--i:${Math.min(i, 8)}">` +
         `<div class="etiquetas"><span class="chip cat-${k}">${esc(CATEGORIAS[k].nombre)}</span>` +
         (i === 0 && lista.length > 1 ? `<span class="nueva">Nueva</span>` : "") +
         `</div>` +
@@ -689,6 +701,10 @@ function htmlPortafolio(lista) {
         (pista ? `<div class="reproductor"></div>` : "") +
         (c.descripcion && c.descripcion.trim()
           ? `<p class="desc">${formatoDescripcion(c.descripcion)}</p>`
+          : "") +
+        (c.id
+          ? `<div class="pie"><button type="button" class="mg" aria-pressed="false" aria-label="Me gusta">${SVG_CORAZON}</button>` +
+            `<span class="otro"></span><span class="chulos" data-n="0"></span></div>`
           : "") +
         `</article>`
       );
@@ -722,12 +738,26 @@ function htmlPortafolio(lista) {
     `function poner(u){img.onload=function(){img.classList.add("cargada")};img.src=u;img.hidden=false}` +
     `if(c){poner(c);return}` +
     `fetch("https://open.spotify.com/oembed?url="+encodeURIComponent("https://open.spotify.com/track/"+id)).then(function(r){return r.json()}).then(function(j){if(j&&j.thumbnail_url){try{sessionStorage.setItem(k,j.thumbnail_url)}catch(e){}poner(j.thumbnail_url)}}).catch(function(){})});<\/script>`;
+  const scriptEstados =
+    `<script>(function(){var C1=${JSON.stringify(SVG_CHULO_1)},C2=${JSON.stringify(SVG_CHULO_2)},T={1:"Enviada",2:"Recibida",3:"Leída"},est={},nombre="";` +
+    `function pintar(){document.body.classList.add("con-estados");document.querySelectorAll(".tarjeta[data-id]").forEach(function(t){var s=est[t.dataset.id];if(!s)return;` +
+    `var b=t.querySelector(".mg");b.classList.toggle("activa",!!s.mio);b.setAttribute("aria-pressed",s.mio?"true":"false");` +
+    `t.querySelector(".otro").textContent=s.otra?"A "+nombre+" le gustó ♥":"";` +
+    `var c=t.querySelector(".chulos");c.dataset.n=s.n||0;c.innerHTML=s.n==1?C1:s.n>1?C2:"";c.title=T[s.n]||""})}` +
+    `window.addEventListener("message",function(e){var m=e.data;if(!m||m.app!=="pw"||m.t!=="estado")return;est=m.items||{};nombre=m.nombre||"";pintar()});` +
+    `document.addEventListener("click",function(e){var b=e.target.closest(".mg");if(!b)return;var t=b.closest(".tarjeta");` +
+    `b.classList.remove("pop");if(!b.classList.contains("activa")){b.offsetWidth;b.classList.add("pop")}parent.postMessage({app:"pw",t:"gusto",id:t.dataset.id},"*")});` +
+    // una canción cuenta como leída cuando se queda a la vista un momento
+    `if("IntersectionObserver" in window){var tm={},ya={};var io=new IntersectionObserver(function(es){es.forEach(function(x){var id=x.target.dataset.id;if(!id||ya[id])return;` +
+    `if(x.isIntersecting&&(x.intersectionRatio>=.5||x.intersectionRect.height>=320)){if(!tm[id])tm[id]=setTimeout(function(){ya[id]=1;parent.postMessage({app:"pw",t:"vista",id:id},"*")},1200)}` +
+    `else{clearTimeout(tm[id]);tm[id]=0}})},{threshold:[.1,.5,.9]});document.querySelectorAll(".tarjeta[data-id]").forEach(function(t){io.observe(t)})}` +
+    `parent.postMessage({app:"pw",t:"listo"},"*")})();<\/script>`;
   return (
     `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Spotify</title>` +
     `<style>${CSS_PORTAFOLIO}</style></head><body>` +
     `<header class="encabezado"><img src="${LOGO_SPOTIFY}" alt="Logo de Spotify" class="banner-spotify"></header>` +
     filtros +
-    `<div class="lista">${tarjetas}</div>${script}</body></html>`
+    `<div class="lista">${tarjetas}</div>${script}${scriptEstados}</body></html>`
   );
 }
 
@@ -822,7 +852,8 @@ async function abrirPortafolio() {
         .select(cols)
         .order("orden", { ascending: false })
         .order("id", { ascending: false });
-    let { data, error } = await pedir("titulo, url, descripcion, categoria, " + COLS_EXTRA);
+    let { data, error } = await pedir("id, creado_por, titulo, url, descripcion, categoria, " + COLS_EXTRA);
+    if (error) ({ data, error } = await pedir("id, creado_por, titulo, url, descripcion, categoria"));
     if (error) ({ data, error } = await pedir("titulo, url, descripcion, categoria"));
     // si todavía no se ejecutó canciones_categoria.sql, se carga sin la columna
     if (error) ({ data, error } = await pedir("titulo, url, descripcion"));
@@ -837,7 +868,9 @@ async function abrirPortafolio() {
       }
       avisarSinConexion(true);
     } else guardarOff("canciones", data);
+    portafolioItems = (data || []).filter((c) => c.id);
     portafolioHtml = htmlPortafolio(data);
+    marcarRecibidos("cancion", portafolioItems);
   }
   if (token !== peticion) return;
   mostrarEnVisor(portafolioHtml);
@@ -882,6 +915,7 @@ async function abrirCarta(id) {
   const animar = !ANIMAR_SOLO_LA_PRIMERA_VEZ || !leidas().has(id);
   mostrarEnVisor(htmlDeCarta(carta, animar));
   prepararReaccion(id);
+  anotarLeido("carta", id, cartas.find((c) => c.id === id));
   marcarLeida(id);
   renderMenu();
 }
@@ -903,74 +937,204 @@ async function route() {
   abrirPortafolio();
 }
 
-/* ---------- reacción con corazón en las cartas ---------- */
+/* ---------- chulitos (enviado / recibido / leído) y "me gusta" ---------- */
 
-let reaccion = { id: null, filas: [], ok: false };
-const nombreDe = (email) =>
-  (email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase() ? "Watari" : "Zoe";
+const SVG_CORAZON =
+  '<svg class="corazon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-8-4.9-8-11A4.6 4.6 0 0 1 12 6.8 4.6 4.6 0 0 1 20 9.5c0 6.1-8 11-8 11z"/></svg>';
+const SVG_CHULO_1 =
+  '<svg viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.6 4.5 8.6 10.5 1.6"/></svg>';
+const SVG_CHULO_2 =
+  '<svg viewBox="0 0 15 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.6 4.5 8.6 10.5 1.6"/><path d="M5.8 7.2 7.2 8.6 13.2 1.6"/></svg>';
+const TEXTO_CHULOS = { 1: "Enviada", 2: "Recibida", 3: "Leída" };
 
-function pintarReaccion() {
+// est.otra: lo que la otra persona ya recibió/leyó; est.mios: lo mío; gMios/gOtra: corazones
+const est = { ok: false, otra: new Map(), mios: new Map(), gMios: new Set(), gOtra: new Set() };
+const kk = (tipo, id) => tipo + ":" + id;
+const nombreOtra = () => (isAdmin ? NOMBRE_OTRA : "Watari");
+// yo soy quien lo envió (lo importado sin autor es del admin)
+const esMio = (x) => (x && x.creado_por ? x.creado_por === miId : isAdmin);
+
+async function cargarEstados() {
+  if (!sb || !miId) return;
+  try {
+    const [r, g] = await Promise.all([
+      sb.from("recibos").select("tipo, item_id, user_id, leida"),
+      sb.from("me_gusta").select("tipo, item_id, user_id"),
+    ]);
+    if (r.error || g.error) {
+      est.ok = false; // todavía no se ejecutó chulitos.sql: la función queda oculta
+      return;
+    }
+    est.otra = new Map();
+    est.mios = new Map();
+    est.gMios = new Set();
+    est.gOtra = new Set();
+    (r.data || []).forEach((f) => {
+      const v = { leida: !!f.leida };
+      (f.user_id === miId ? est.mios : est.otra).set(kk(f.tipo, f.item_id), v);
+    });
+    (g.data || []).forEach((f) => (f.user_id === miId ? est.gMios : est.gOtra).add(kk(f.tipo, f.item_id)));
+    est.ok = true;
+  } catch (e) {
+    est.ok = false;
+  }
+}
+
+// 1 = enviado (un chulo gris) · 2 = recibido (dos grises) · 3 = leído (dos rojos oscuros)
+function nivelChulos(tipo, id) {
+  const r = est.otra.get(kk(tipo, id));
+  return !r ? 1 : r.leida ? 3 : 2;
+}
+
+// el que recibe avisa que ya le llegó (aparece en cuanto se abre la página o llega en vivo)
+async function marcarRecibidos(tipo, lista) {
+  if (!est.ok || !lista || !lista.length) return;
+  const filas = lista
+    .filter((x) => x.id && !esMio(x) && !est.mios.has(kk(tipo, x.id)))
+    .map((x) => ({ tipo, item_id: x.id }));
+  if (!filas.length) return;
+  filas.forEach((f) => est.mios.set(kk(tipo, f.item_id), { leida: false }));
+  try {
+    const { error } = await sb
+      .from("recibos")
+      .upsert(filas, { onConflict: "tipo,item_id,user_id", ignoreDuplicates: true });
+    if (error) filas.forEach((f) => est.mios.delete(kk(tipo, f.item_id)));
+  } catch {}
+}
+
+async function marcarCancionesRecibidas() {
+  if (!est.ok) return;
+  const pedir = (cols) => sb.from("canciones").select(cols);
+  let { data, error } = await pedir("id, creado_por, " + COLS_EXTRA);
+  if (error) ({ data, error } = await pedir("id, creado_por"));
+  if (error || !data) return;
+  marcarRecibidos("cancion", data.filter((c) => estadoDe(c) === "publicada"));
+}
+
+// el que recibe avisa que ya la leyó (carta abierta / canción vista en pantalla)
+async function anotarLeido(tipo, id, item) {
+  if (!est.ok || !id || esMio(item)) return;
+  const k = kk(tipo, id);
+  const antes = est.mios.get(k);
+  if (antes && antes.leida) return;
+  est.mios.set(k, { leida: true });
+  const ahora = new Date().toISOString();
+  try {
+    const r = await sb
+      .from("recibos")
+      .update({ leida: ahora })
+      .eq("tipo", tipo)
+      .eq("item_id", id)
+      .eq("user_id", miId)
+      .is("leida", null)
+      .select("item_id");
+    if (!r.error && (!r.data || !r.data.length) && !antes) {
+      await sb
+        .from("recibos")
+        .upsert({ tipo, item_id: id, recibida: ahora, leida: ahora }, { onConflict: "tipo,item_id,user_id" });
+    }
+  } catch {}
+}
+
+async function alternarGusto(tipo, id) {
+  if (!est.ok || !id) return;
+  const k = kk(tipo, id);
+  const mia = est.gMios.has(k);
+  if (mia) est.gMios.delete(k);
+  else {
+    est.gMios.add(k);
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+  repintarEstados();
+  const { error } = mia
+    ? await sb.from("me_gusta").delete().eq("tipo", tipo).eq("item_id", id).eq("user_id", miId)
+    : await sb.from("me_gusta").insert({ tipo, item_id: id });
+  if (error && error.code !== "23505") {
+    console.error(error);
+    if (mia) est.gMios.add(k);
+    else est.gMios.delete(k); // no se pudo guardar: vuelve a como estaba
+    repintarEstados();
+  }
+}
+
+/* --- barra de la carta: corazón a la izquierda, chulitos a la derecha --- */
+
+let barra = { id: null };
+
+function pintarBarra() {
   const caja = $("reaccion");
-  const mia = reaccion.filas.some((f) => f.user_id === miId);
-  const otras = reaccion.filas.filter((f) => f.user_id !== miId);
-  $("reaccion-corazon").textContent = mia ? "♥" : "♡";
-  $("reaccion-txt").textContent = mia ? "Te encantó" : "Me encantó";
+  const c = barra.id && est.ok ? cartas.find((x) => x.id === barra.id) : null;
+  document.body.classList.toggle("con-barra", !!c);
+  caja.classList.toggle("visible", !!c);
+  if (!c) return;
+  const k = kk("carta", barra.id);
+  const mia = est.gMios.has(k);
   $("reaccion-btn").classList.toggle("activa", mia);
   $("reaccion-btn").setAttribute("aria-pressed", String(mia));
+  $("reaccion-btn").setAttribute("aria-label", mia ? "Quitar me gusta" : "Me gusta");
   const otro = $("reaccion-otro");
-  otro.textContent = otras.length
-    ? `A ${nombreDe(otras[0].email)} le encantó ♥`
-    : "";
-  otro.classList.toggle("hay", otras.length > 0);
-  caja.classList.toggle("visible", reaccion.ok);
+  otro.textContent = est.gOtra.has(k) ? `A ${nombreOtra()} le gustó ♥` : "";
+  otro.classList.toggle("hay", est.gOtra.has(k));
+  const ch = $("chulos");
+  const n = esMio(c) ? nivelChulos("carta", barra.id) : 0;
+  ch.dataset.n = n;
+  ch.innerHTML = n === 1 ? SVG_CHULO_1 : n > 1 ? SVG_CHULO_2 : "";
+  ch.title = ch.ariaLabel = TEXTO_CHULOS[n] || "";
 }
 
 function ocultarReaccion() {
-  reaccion = { id: null, filas: [], ok: false };
-  const caja = $("reaccion");
-  if (caja) caja.classList.remove("visible");
+  barra = { id: null };
+  pintarBarra();
 }
 
 async function prepararReaccion(id) {
-  reaccion = { id, filas: [], ok: false };
-  const { data, error } = await sb
-    .from("reacciones")
-    .select("user_id, email")
-    .eq("carta_id", id);
-  if (reaccion.id !== id) return; // ya se cambió de carta
-  if (error) {
-    console.warn("Reacciones no disponibles:", error.message); // falta reacciones.sql
-    return;
-  }
-  reaccion.filas = data || [];
-  reaccion.ok = true;
-  pintarReaccion();
+  barra = { id };
+  if (!est.ok) await cargarEstados();
+  if (barra.id === id) pintarBarra();
 }
 
-async function alternarReaccion() {
-  const id = reaccion.id;
-  if (!id || !reaccion.ok) return;
-  const antes = reaccion.filas;
-  const mia = antes.some((f) => f.user_id === miId);
-  const btn = $("reaccion-btn");
-  btn.classList.remove("pop");
-  if (mia) {
-    reaccion.filas = antes.filter((f) => f.user_id !== miId);
-  } else {
-    reaccion.filas = [...antes, { user_id: miId, email: miEmail }];
-    void btn.offsetWidth;
-    btn.classList.add("pop");
-    if (navigator.vibrate) navigator.vibrate(15);
+/* --- portafolio: lo mismo dentro de cada tarjeta (el visor habla con la página por mensajes) --- */
+
+let portafolioItems = []; // canciones que se están mostrando (id y autor)
+
+function enviarEstadoPortafolio() {
+  if (claveActual() !== "portafolio" || !iframe.contentWindow) return;
+  const items = {};
+  if (est.ok)
+    portafolioItems.forEach((c) => {
+      const k = kk("cancion", c.id);
+      items[c.id] = { mio: est.gMios.has(k), otra: est.gOtra.has(k), n: esMio(c) ? nivelChulos("cancion", c.id) : 0 };
+    });
+  try {
+    iframe.contentWindow.postMessage({ app: "pw", t: "estado", items, nombre: nombreOtra() }, "*");
+  } catch {}
+}
+
+function repintarEstados() {
+  pintarBarra();
+  enviarEstadoPortafolio();
+}
+
+window.addEventListener("message", (e) => {
+  if (e.source !== iframe.contentWindow) return;
+  const m = e.data;
+  if (!m || m.app !== "pw" || claveActual() !== "portafolio") return;
+  const id = Number(m.id);
+  if (m.t === "listo") enviarEstadoPortafolio();
+  else if (m.t === "gusto") alternarGusto("cancion", id);
+  else if (m.t === "vista") {
+    const c = portafolioItems.find((x) => x.id === id);
+    if (c) anotarLeido("cancion", id, c).then(() => {});
   }
-  pintarReaccion();
-  const { error } = mia
-    ? await sb.from("reacciones").delete().eq("carta_id", id).eq("user_id", miId)
-    : await sb.from("reacciones").insert({ carta_id: id });
-  if (error && reaccion.id === id) {
-    console.error(error);
-    reaccion.filas = antes; // no se pudo guardar: vuelve a como estaba
-    pintarReaccion();
-  }
+});
+
+let timerEstado = null;
+function hayEstado() {
+  clearTimeout(timerEstado);
+  timerEstado = setTimeout(async () => {
+    await cargarEstados();
+    repintarEstados();
+  }, 250);
 }
 
 
@@ -990,12 +1154,15 @@ function mostrarAvisoVivo(texto, accion) {
   clearTimeout(el._t);
   el._t = setTimeout(() => el.classList.remove("visible"), 8000);
 }
+let timerCan = null;
 function hayCambio(p) {
   cache.clear();
   const tabla = p.table;
   const propio = p.new && p.new.creado_por && p.new.creado_por === miId;
   if (tabla === "canciones") {
     portafolioHtml = null; // se vuelve a armar la próxima vez que se abra
+    clearTimeout(timerCan);
+    timerCan = setTimeout(marcarCancionesRecibidas, 600); // llegó/cambió una canción: avisar que ya la recibí
     if (p.eventType === "INSERT" && !propio && !(p.new && p.new.es_borrador))
       mostrarAvisoVivo("Hay una canción nueva ♡", () => (location.hash = "#portafolio") && route());
   }
@@ -1015,6 +1182,8 @@ function escucharCambios() {
       .channel("cambios")
       .on("postgres_changes", { event: "*", schema: "public", table: "cartas" }, hayCambio)
       .on("postgres_changes", { event: "*", schema: "public", table: "canciones" }, hayCambio)
+      .on("postgres_changes", { event: "*", schema: "public", table: "recibos" }, hayEstado)
+      .on("postgres_changes", { event: "*", schema: "public", table: "me_gusta" }, hayEstado)
       .subscribe();
   } catch (e) {
     console.warn("Sin cambios en vivo:", e);
@@ -1074,8 +1243,10 @@ async function entrar(session) {
     .forEach((el) => el.classList.toggle("hidden", !isAdmin));
 
   clearTimeout(timerBloqueo);
+  await cargarEstados();
   await cargarCartas();
   escucharCambios();
+  marcarCancionesRecibidas();
   document.body.classList.remove("bloqueado"); // el sitio aparece detrás...
   ocultarOverlay($("login")); // ...mientras la pantalla de inicio se desvanece
   // al abrir la página se empieza en el portafolio (sin añadir un paso extra
@@ -1127,6 +1298,8 @@ async function cargarCartas() {
   if (!error && !offlineUsado) guardarOff("cartas", cartas);
   renderMenu();
   if (isAdmin || tieneExtras) renderTodoAdmin();
+  marcarRecibidos("carta", cartas);
+  if (barra.id) pintarBarra();
 }
 
 /* ---------- panel de administración: general ---------- */
@@ -2609,6 +2782,7 @@ function conectarEventos() {
   window.addEventListener("hashchange", route);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") guardarYa();
+    else if (est.ok) hayEstado();
   });
   window.addEventListener("pagehide", guardarYa);
 
@@ -2700,7 +2874,15 @@ function conectarEventos() {
   $("c-url").addEventListener("input", () => detectarSpotify());
   $("c-url").addEventListener("change", () => detectarSpotify());
   iframe.addEventListener("load", visorListo);
-  $("reaccion-btn").addEventListener("click", alternarReaccion);
+  $("reaccion-btn").addEventListener("click", () => {
+    const b = $("reaccion-btn");
+    b.classList.remove("pop");
+    if (!b.classList.contains("activa")) {
+      void b.offsetWidth;
+      b.classList.add("pop");
+    }
+    alternarGusto("carta", barra.id);
+  });
   $("aviso-vivo").addEventListener("click", () => {
     $("aviso-vivo").classList.remove("visible");
     if (accionVivo) accionVivo();
