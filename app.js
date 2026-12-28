@@ -280,7 +280,8 @@ body { background: #fbf6ec; font-family: 'Courier New', Courier, monospace; colo
 .caja { max-width: 560px; margin: 0 auto; padding: 80px 18px 60px; text-align: center; animation: aparecer .8s ease both; }
 .corazon { font-size: 44px; color: #c9a7e8; animation: latir 2.4s ease-in-out infinite; }
 h1 { font-family: 'Dancing Script', cursive; color: #6b5d4d; font-size: 40px; margin: 6px 0 2px; }
-.desde { color: #8a7f70; font-size: 13px; margin: 0 0 26px; }
+.desde { color: #8a7f70; font-size: 13px; margin: 0 0 26px; text-wrap: balance; }
+.desde .nb { white-space: nowrap; }
 .rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .u { background: #fffdf9; border: 1px solid #eadfce; border-radius: 16px; padding: 16px 6px; box-shadow: 0 2px 12px rgba(120,95,60,.08); }
 .u b { display: block; font-size: 30px; font-variant-numeric: tabular-nums; color: #5a3d86; }
@@ -611,7 +612,7 @@ function htmlContador() {
     `<link rel="stylesheet" href="${FUENTE_CARTA}"><style>${CSS_CONTADOR}</style></head><body>` +
     `<main class="caja"><div class="corazon">♡</div>` +
     `<h1>Nuestro tiempo</h1>` +
-    `<p class="desde">Desde el 14 de febrero de 2024 · 10:24 p. m.</p>` +
+    `<p class="desde">Desde el 14 de febrero de 2024 <span class="nb">· 10:24&nbsp;p.&nbsp;m.</span></p>` +
     `<div class="rejilla" id="rejilla"></div>` +
     `<p class="total" id="total"></p>` +
     `</main><script>` +
