@@ -2,8 +2,8 @@
  * - Archivos de la página: primero internet (para que los cambios lleguen siempre), y si falla, la copia guardada.
  * - Fuentes, íconos e imágenes: se guardan la primera vez y salen de la copia después.
  * - Los datos (Supabase) nunca pasan por aquí: no se guardan en esta caché. */
-const V = "sitio-20261228b";
-const SHELL = ["./", "index.html", "style.css?v=20261228b", "app.js?v=20261228b", "manifest.webmanifest",
+const V = "sitio-20261228c";
+const SHELL = ["./", "index.html", "style.css?v=20261228c", "app.js?v=20261228c", "manifest.webmanifest",
   "favicon-32.png", "icon-192.png", "apple-touch-icon.png"];
 const CDN = /^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|upload\.wikimedia\.org|developer-assets\.spotifycdn\.com|i\.scdn\.co)$/;
 

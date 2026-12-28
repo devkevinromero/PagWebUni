@@ -95,6 +95,52 @@ img {
 const FUENTE_CARTA =
   "https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap";
 
+// Pie de "me gusta" + chulitos (iconos de Material Icons, Google, licencia Apache 2.0)
+const SVG_CORAZON =
+  '<svg class="pw-corazon" viewBox="0 0 24 24" aria-hidden="true">' +
+  '<path class="pw-lleno" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>' +
+  '<path class="pw-vacio" d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>';
+const SVG_CHULO_1 =
+  '<svg viewBox="0 4 24 16" fill="currentColor" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>';
+const SVG_CHULO_2 =
+  '<svg viewBox="0 4 24 16" fill="currentColor" aria-hidden="true"><path d="M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41 6 19l1.41-1.41L1.83 12 .41 13.41z"/></svg>';
+
+const CSS_PIE = `
+.pw-pie { display: none; align-items: center; gap: 8px; font-family: 'Courier New', Courier, monospace; box-sizing: border-box; }
+.pw-on .pw-pie { display: flex; animation: pw-sale 0.6s ease both; }
+@keyframes pw-sale { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.pw-pie .pw-mg { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 40px; height: 38px; padding: 0 9px; border-radius: 999px; cursor: pointer; color: #b0283f; font: bold 13px 'Courier New', Courier, monospace; -webkit-tap-highlight-color: transparent; transition: background 0.25s; }
+.pw-pie .pw-mg:active { background: rgba(210, 59, 82, 0.12); }
+.pw-pie .pw-mg:focus-visible { outline: 2px solid #cdb7ea; outline-offset: 2px; }
+.pw-corazon { width: 23px; height: 23px; display: block; overflow: visible; }
+.pw-corazon path { fill: #d23b52; }
+.pw-lleno { transform-origin: 12px 12px; transform: scale(0); opacity: 0; transition: transform 0.35s cubic-bezier(0.34, 1.7, 0.5, 1), opacity 0.2s ease; }
+.pw-mg.pw-activa .pw-lleno { transform: scale(1); opacity: 1; }
+@keyframes pw-pop { 0% { transform: scale(1); } 40% { transform: scale(1.32); } 100% { transform: scale(1); } }
+.pw-mg.pw-pop .pw-corazon { animation: pw-pop 0.5s cubic-bezier(0.34, 1.6, 0.5, 1); }
+.pw-pie .pw-otro { flex: 1; min-width: 0; font-size: 12px; color: #8a7f70; line-height: 1.3; }
+.pw-pie .pw-chulos { display: flex; align-items: center; margin-left: auto; color: #a39a8d; transition: color 0.5s ease; }
+.pw-pie .pw-chulos svg { height: 15px; width: auto; display: block; }
+.pw-pie .pw-chulos[data-n="3"] { color: #9b1c31; }
+@media (prefers-reduced-motion: reduce) { .pw-on .pw-pie, .pw-mg.pw-pop .pw-corazon { animation: none; } }
+`;
+
+// código del visor: pinta el pie con lo que manda la página y le avisa cuando tocan el corazón
+const JS_PIE =
+  `<script>(function(){var C1=${JSON.stringify(SVG_CHULO_1)},C2=${JSON.stringify(SVG_CHULO_2)},T={1:"Enviada",2:"Recibida",3:"Leída"},est={};` +
+  `function pintar(){document.body.classList.add("pw-on");document.querySelectorAll(".pw-pie").forEach(function(p){var s=est[p.dataset.id];if(!s)return;` +
+  `var b=p.querySelector(".pw-mg");b.classList.toggle("pw-activa",!!s.mio);b.setAttribute("aria-pressed",s.mio?"true":"false");` +
+  `p.querySelector(".pw-otro").textContent=s.txt||"";p.querySelector(".pw-n").textContent=s.cnt||"";` +
+  `var c=p.querySelector(".pw-chulos");c.dataset.n=s.n||0;c.innerHTML=s.n==1?C1:s.n>1?C2:"";c.title=T[s.n]||""})}` +
+  `window.addEventListener("message",function(e){var m=e.data;if(!m||m.app!=="pw"||m.t!=="estado")return;est=m.items||{};pintar()});` +
+  `document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".pw-mg");if(!b)return;var p=b.closest(".pw-pie");` +
+  `b.classList.remove("pw-pop");if(!b.classList.contains("pw-activa")){b.offsetWidth;b.classList.add("pw-pop")}parent.postMessage({app:"pw",t:"gusto",id:p.dataset.id},"*")});` +
+  `parent.postMessage({app:"pw",t:"listo"},"*")})();<\/script>`;
+
+const htmlPie = (id) =>
+  `<div class="pw-pie" data-id="${id}"><button type="button" class="pw-mg" aria-pressed="false" aria-label="Me gusta">${SVG_CORAZON}<span class="pw-n"></span></button>` +
+  `<span class="pw-otro"></span><span class="pw-chulos" data-n="0"></span></div>`;
+
 // Diseño del portafolio de Spotify: tarjetas suaves sobre fondo crema
 const CSS_PORTAFOLIO = `
 * { -webkit-tap-highlight-color: transparent; }
@@ -177,18 +223,8 @@ p {
   font-size: 12px;
   font-weight: bold;
 }
-.pie { display: none; align-items: center; gap: 10px; margin: 6px -6px 6px; }
-body.con-estados .pie { display: flex; }
-.pie .mg { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 40px; height: 36px; padding: 0 8px; font-family: 'Courier New', Courier, monospace; font-size: 13px; font-weight: bold; color: #b0283f; border: 0; background: transparent; border-radius: 999px; cursor: pointer; }
-.pie .mg:active { background: #f7e6e8; }
-.corazon { width: 22px; height: 22px; fill: none; stroke: #d23b52; stroke-width: 2; stroke-linejoin: round; transition: fill 0.25s ease; }
-.mg.activa .corazon { fill: #d23b52; }
-@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
-.mg.pop .corazon { animation: pop 0.5s cubic-bezier(0.34, 1.6, 0.5, 1); }
-.pie .otro { flex: 1; min-width: 0; font-family: 'Courier New', Courier, monospace; font-size: 12px; color: #8a7f70; }
-.chulos { display: flex; align-items: center; margin-left: auto; color: #a39a8d; transition: color 0.5s ease; }
-.chulos svg { height: 12px; width: auto; display: block; }
-.chulos[data-n="3"] { color: #9b1c31; }
+${CSS_PIE}
+.tarjeta .pw-pie { margin: 6px -6px 6px; }
 .tarjeta.cat-ella { border-left: 4px solid #b39ddb; }
 .tarjeta.cat-el { border-left: 4px solid #90b8e3; }
 .etiquetas {
@@ -596,8 +632,18 @@ function prepararHtml({ html, base_url }) {
     : base + html;
 }
 
+// al final de la carta: corazón de me gusta a la izquierda y chulitos a la derecha
+const CSS_PIE_CARTA = `<style>${CSS_PIE}
+.pw-pie.pw-carta { max-width: 560px; margin: 34px auto 0; padding: 8px 18px 40px; border-top: 1px solid rgba(138, 127, 112, 0.22); }
+</style>`;
+function conPieCarta(html) {
+  const pie = CSS_PIE_CARTA + htmlPie("carta").replace('class="pw-pie"', 'class="pw-pie pw-carta"') + JS_PIE;
+  const i = html.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
+  return i >= 0 ? html.slice(0, i) + pie + html.slice(i) : html + pie;
+}
+
 function htmlDeCarta(c, animar = false) {
-  return c.modo === "texto" ? plantillaCarta(c, animar) : prepararHtml(c);
+  return conPieCarta(c.modo === "texto" ? plantillaCarta(c, animar) : prepararHtml(c));
 }
 
 /* ---------- contador "Nuestro tiempo" ---------- */
@@ -702,10 +748,7 @@ function htmlPortafolio(lista) {
         (c.descripcion && c.descripcion.trim()
           ? `<p class="desc">${formatoDescripcion(c.descripcion)}</p>`
           : "") +
-        (c.id
-          ? `<div class="pie"><button type="button" class="mg" aria-pressed="false" aria-label="Me gusta">${SVG_CORAZON}<span class="n"></span></button>` +
-            `<span class="otro"></span><span class="chulos" data-n="0"></span></div>`
-          : "") +
+        (c.id ? htmlPie(c.id) : "") +
         `</article>`
       );
     })
@@ -739,19 +782,11 @@ function htmlPortafolio(lista) {
     `if(c){poner(c);return}` +
     `fetch("https://open.spotify.com/oembed?url="+encodeURIComponent("https://open.spotify.com/track/"+id)).then(function(r){return r.json()}).then(function(j){if(j&&j.thumbnail_url){try{sessionStorage.setItem(k,j.thumbnail_url)}catch(e){}poner(j.thumbnail_url)}}).catch(function(){})});<\/script>`;
   const scriptEstados =
-    `<script>(function(){var C1=${JSON.stringify(SVG_CHULO_1)},C2=${JSON.stringify(SVG_CHULO_2)},T={1:"Enviada",2:"Recibida",3:"Leída"},est={},nombre="";` +
-    `function pintar(){document.body.classList.add("con-estados");document.querySelectorAll(".tarjeta[data-id]").forEach(function(t){var s=est[t.dataset.id];if(!s)return;` +
-    `var b=t.querySelector(".mg");b.classList.toggle("activa",!!s.mio);b.setAttribute("aria-pressed",s.mio?"true":"false");` +
-    `t.querySelector(".otro").textContent=s.txt||"";b.querySelector(".n").textContent=s.cnt||"";` +
-    `var c=t.querySelector(".chulos");c.dataset.n=s.n||0;c.innerHTML=s.n==1?C1:s.n>1?C2:"";c.title=T[s.n]||""})}` +
-    `window.addEventListener("message",function(e){var m=e.data;if(!m||m.app!=="pw"||m.t!=="estado")return;est=m.items||{};nombre=m.nombre||"";pintar()});` +
-    `document.addEventListener("click",function(e){var b=e.target.closest(".mg");if(!b)return;var t=b.closest(".tarjeta");` +
-    `b.classList.remove("pop");if(!b.classList.contains("activa")){b.offsetWidth;b.classList.add("pop")}parent.postMessage({app:"pw",t:"gusto",id:t.dataset.id},"*")});` +
+    JS_PIE +
     // una canción cuenta como leída cuando se queda a la vista un momento
-    `if("IntersectionObserver" in window){var tm={},ya={};var io=new IntersectionObserver(function(es){es.forEach(function(x){var id=x.target.dataset.id;if(!id||ya[id])return;` +
+    `<script>(function(){if(!("IntersectionObserver" in window))return;var tm={},ya={};var io=new IntersectionObserver(function(es){es.forEach(function(x){var id=x.target.dataset.id;if(!id||ya[id])return;` +
     `if(x.isIntersecting&&(x.intersectionRatio>=.5||x.intersectionRect.height>=320)){if(!tm[id])tm[id]=setTimeout(function(){ya[id]=1;parent.postMessage({app:"pw",t:"vista",id:id},"*")},1200)}` +
-    `else{clearTimeout(tm[id]);tm[id]=0}})},{threshold:[.1,.5,.9]});document.querySelectorAll(".tarjeta[data-id]").forEach(function(t){io.observe(t)})}` +
-    `parent.postMessage({app:"pw",t:"listo"},"*")})();<\/script>`;
+    `else{clearTimeout(tm[id]);tm[id]=0}})},{threshold:[.1,.5,.9]});document.querySelectorAll(".tarjeta[data-id]").forEach(function(t){io.observe(t)})})();<\/script>`;
   return (
     `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Spotify</title>` +
     `<style>${CSS_PORTAFOLIO}</style></head><body>` +
@@ -939,12 +974,6 @@ async function route() {
 
 /* ---------- chulitos (enviado / recibido / leído) y "me gusta" ---------- */
 
-const SVG_CORAZON =
-  '<svg class="corazon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-8-4.9-8-11A4.6 4.6 0 0 1 12 6.8 4.6 4.6 0 0 1 20 9.5c0 6.1-8 11-8 11z"/></svg>';
-const SVG_CHULO_1 =
-  '<svg viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.6 4.5 8.6 10.5 1.6"/></svg>';
-const SVG_CHULO_2 =
-  '<svg viewBox="0 0 15 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.6 4.5 8.6 10.5 1.6"/><path d="M5.8 7.2 7.2 8.6 13.2 1.6"/></svg>';
 const TEXTO_CHULOS = { 1: "Enviada", 2: "Recibida", 3: "Leída" };
 
 // est.otra: lo que la otra persona ya recibió/leyó; est.mios: lo mío; gMios/gOtra: corazones
@@ -1068,35 +1097,28 @@ async function alternarGusto(tipo, id) {
   }
 }
 
-/* --- barra de la carta: corazón a la izquierda, chulitos a la derecha --- */
+/* --- carta: el pie vive dentro de la carta; aquí solo se le manda el estado --- */
 
-let barra = { id: null };
+let barra = { id: null }; // carta abierta
+
+function estadoDeCarta() {
+  const c = barra.id ? cartas.find((x) => x.id === barra.id) : null;
+  if (!c) return null;
+  const g = resumenGusto("carta", barra.id, c);
+  return { mio: g.mia, cnt: g.cnt, txt: g.txt, n: esMio(c) ? nivelChulos("carta", barra.id) : 0 };
+}
 
 function pintarBarra() {
-  const caja = $("reaccion");
-  const c = barra.id && est.ok ? cartas.find((x) => x.id === barra.id) : null;
-  document.body.classList.toggle("con-barra", !!c);
-  caja.classList.toggle("visible", !!c);
-  if (!c) return;
-  const g = resumenGusto("carta", barra.id, c);
-  const mia = g.mia;
-  $("reaccion-btn").classList.toggle("activa", mia);
-  $("reaccion-btn").setAttribute("aria-pressed", String(mia));
-  $("reaccion-btn").setAttribute("aria-label", mia ? "Quitar me gusta" : "Me gusta");
-  $("reaccion-n").textContent = g.cnt || "";
-  const otro = $("reaccion-otro");
-  otro.textContent = g.txt;
-  otro.classList.toggle("hay", !!g.txt);
-  const ch = $("chulos");
-  const n = esMio(c) ? nivelChulos("carta", barra.id) : 0;
-  ch.dataset.n = n;
-  ch.innerHTML = n === 1 ? SVG_CHULO_1 : n > 1 ? SVG_CHULO_2 : "";
-  ch.title = ch.ariaLabel = TEXTO_CHULOS[n] || "";
+  if (!est.ok || !iframe.contentWindow) return;
+  const e = estadoDeCarta();
+  if (!e) return;
+  try {
+    iframe.contentWindow.postMessage({ app: "pw", t: "estado", items: { carta: e } }, "*");
+  } catch {}
 }
 
 function ocultarReaccion() {
   barra = { id: null };
-  pintarBarra();
 }
 
 async function prepararReaccion(id) {
@@ -1110,15 +1132,14 @@ async function prepararReaccion(id) {
 let portafolioItems = []; // canciones que se están mostrando (id y autor)
 
 function enviarEstadoPortafolio() {
-  if (claveActual() !== "portafolio" || !iframe.contentWindow) return;
+  if (claveActual() !== "portafolio" || !iframe.contentWindow || !est.ok) return;
   const items = {};
-  if (est.ok)
-    portafolioItems.forEach((c) => {
-      const g = resumenGusto("cancion", c.id, c);
-      items[c.id] = { mio: g.mia, cnt: g.cnt, txt: g.txt, n: esMio(c) ? nivelChulos("cancion", c.id) : 0 };
-    });
+  portafolioItems.forEach((c) => {
+    const g = resumenGusto("cancion", c.id, c);
+    items[c.id] = { mio: g.mia, cnt: g.cnt, txt: g.txt, n: esMio(c) ? nivelChulos("cancion", c.id) : 0 };
+  });
   try {
-    iframe.contentWindow.postMessage({ app: "pw", t: "estado", items, nombre: nombreOtra() }, "*");
+    iframe.contentWindow.postMessage({ app: "pw", t: "estado", items }, "*");
   } catch {}
 }
 
@@ -1130,11 +1151,16 @@ function repintarEstados() {
 window.addEventListener("message", (e) => {
   if (e.source !== iframe.contentWindow) return;
   const m = e.data;
-  if (!m || m.app !== "pw" || claveActual() !== "portafolio") return;
+  if (!m || m.app !== "pw") return;
+  const portafolio = claveActual() === "portafolio";
   const id = Number(m.id);
-  if (m.t === "listo") enviarEstadoPortafolio();
-  else if (m.t === "gusto") alternarGusto("cancion", id);
-  else if (m.t === "vista") {
+  if (m.t === "listo") {
+    if (portafolio) enviarEstadoPortafolio();
+    else pintarBarra();
+  } else if (m.t === "gusto") {
+    if (portafolio) alternarGusto("cancion", id);
+    else if (barra.id) alternarGusto("carta", barra.id);
+  } else if (m.t === "vista" && portafolio) {
     const c = portafolioItems.find((x) => x.id === id);
     if (c) anotarLeido("cancion", id, c).then(() => {});
   }
@@ -1311,7 +1337,6 @@ async function cargarCartas() {
   renderMenu();
   if (isAdmin || tieneExtras) renderTodoAdmin();
   marcarRecibidos("carta", cartas);
-  if (barra.id) pintarBarra();
 }
 
 /* ---------- panel de administración: general ---------- */
@@ -2886,15 +2911,7 @@ function conectarEventos() {
   $("c-url").addEventListener("input", () => detectarSpotify());
   $("c-url").addEventListener("change", () => detectarSpotify());
   iframe.addEventListener("load", visorListo);
-  $("reaccion-btn").addEventListener("click", () => {
-    const b = $("reaccion-btn");
-    b.classList.remove("pop");
-    if (!b.classList.contains("activa")) {
-      void b.offsetWidth;
-      b.classList.add("pop");
-    }
-    alternarGusto("carta", barra.id);
-  });
+  
   $("aviso-vivo").addEventListener("click", () => {
     $("aviso-vivo").classList.remove("visible");
     if (accionVivo) accionVivo();
