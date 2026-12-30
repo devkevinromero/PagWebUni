@@ -1,6 +1,0 @@
-Carpeta de pruebas (28 dic 2026): copia de la pagina para probar mejoras sin tocar la pagina real.
-Se abre en /prueba/ . Si algo gusta, se pasa a la pagina real; si no, se borra esta carpeta.
-La copia anterior de /prueba/ esta en la rama "prueba-archivada".
-
-EN PRUEBA: papel que envejece, capsula del tiempo, frase favorita, "Nuestro cielo".
-Requiere ejecutar capsula-frases.sql en Supabase (ya ejecutado el 28 dic 2026).

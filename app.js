@@ -529,8 +529,17 @@ function formatear(t) {
 
 
 /* ---------- sobre que se abre + carta que se escribe sola (solo modo texto) ---------- */
-// true = solo la primera vez que se abre cada carta en este dispositivo; false = siempre (para probar)
-const ANIMAR_SOLO_LA_PRIMERA_VEZ = false;
+// true = el sobre solo sale la primera vez que se abre cada carta; después queda abierta y se puede volver a cerrar con la píldora
+const ANIMAR_SOLO_LA_PRIMERA_VEZ = true;
+
+const CSS_BTN_SOBRE = `
+.pw-cs { position: fixed; top: 10px; right: 10px; z-index: 4; border: 1px solid rgba(120, 95, 60, 0.22);
+  background: rgba(255, 253, 249, 0.72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: #8a7f70; font: 600 12px/1 system-ui, sans-serif; padding: 7px 12px; border-radius: 999px;
+  cursor: pointer; opacity: 0.8; box-shadow: 0 2px 8px rgba(120, 95, 60, 0.12); -webkit-tap-highlight-color: transparent; }
+.pw-cs:active { transform: scale(0.95); }
+body:has(#sobre-previa) .pw-cs { display: none; }
+`;
 
 const CSS_ENTRADA = `
 .sobre-previa { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
@@ -555,6 +564,16 @@ const CSS_ENTRADA = `
   display: flex; align-items: center; justify-content: center; transition: opacity 0.3s; }
 .sobre-previa.abierto .solapa { transform: rotateX(180deg); z-index: 0; }
 .sobre-previa.abierto .sello { opacity: 0; }
+.sobre .sello.cap { background: transparent; width: 44px; height: 44px; font-size: 20px; filter: drop-shadow(0 2px 4px rgba(80, 10, 25, 0.4)); }
+.sello.cap i { position: absolute; inset: 0; border-radius: 50%; font-style: normal; color: #ffd9de;
+  background: radial-gradient(circle at 35% 30%, #c4455a, #8f1d33); display: flex; align-items: center;
+  justify-content: center;
+  transition: transform 0.8s cubic-bezier(0.3, 0.7, 0.3, 1), opacity 0.7s ease 0.25s; }
+.sello.cap .m1 { clip-path: polygon(0 0, 56% 0, 44% 36%, 58% 64%, 46% 100%, 0 100%); }
+.sello.cap .m2 { clip-path: polygon(56% 0, 100% 0, 100% 100%, 46% 100%, 58% 64%, 44% 36%); }
+.sobre-previa.abierto .sello.cap { opacity: 1; }
+.sobre-previa.abierto .sello.cap .m1 { transform: translate(-17px, 10px) rotate(-26deg); opacity: 0; }
+.sobre-previa.abierto .sello.cap .m2 { transform: translate(17px, 12px) rotate(24deg); opacity: 0; }
 .sobre-previa.abierto .papel { transform: translateY(-38%); }
 @keyframes latir { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .Text .c { opacity: 0; transition: opacity 0.35s ease; }
@@ -582,7 +601,7 @@ function escribir(){
   for(;i<k;i++)sp[i].className="c v";
   if(i<N)raf=requestAnimationFrame(paso)})(t0)}
 function abrir(){if(pre.classList.contains("abierto"))return;pre.classList.add("abierto");
- try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+ try{navigator.vibrate&&navigator.vibrate(pre.classList.contains("capsula")?[25,45,45]:15)}catch(e){}
  setTimeout(function(){salir();escribir()},1500)}
 if(pre){pre.addEventListener("click",abrir)}
 document.addEventListener("click",function(){if(listo&&i<sp.length)todo()});
@@ -599,17 +618,62 @@ function plantillaCarta(c, animar = false) {
     `<link rel="preconnect" href="https://fonts.googleapis.com">` +
     `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>` +
     `<link rel="stylesheet" href="${FUENTE_CARTA}">` +
-    `<style>${CSS_CARTA}${animar ? CSS_ENTRADA : ""}</style></head><body>` +
+    `<style>${CSS_CARTA}${CSS_BTN_SOBRE}${animar ? CSS_ENTRADA : ""}</style></head><body>` +
     (animar
-      ? `<div class="sobre-previa" id="sobre-previa"><div class="sobre"><div class="papel"></div><div class="frente"></div>` +
-        `<div class="solapa"></div><div class="sello">♥</div></div><p>toca para abrir</p></div>`
+      ? `<div class="sobre-previa${c.capsula ? " capsula" : ""}" id="sobre-previa"><div class="sobre"><div class="papel"></div><div class="frente"></div>` +
+        `<div class="solapa"></div>` +
+        (c.capsula ? `<div class="sello cap"><i class="m1">♥</i><i class="m2">♥</i></div>` : `<div class="sello">♥</div>`) +
+        `</div><p>${c.capsula ? "cápsula del tiempo · toca para romper el sello" : "toca para abrir"}</p></div>`
       : "") +
     `<div class="hoja">` +
     `<h1>${esc(cat.titulo)}</h1>` +
     `<h6>${esc(fecha)}</h6>` +
     `<p class="Text">${formatear(c.texto)}${despedida}</p>` +
     `<p class="watari">${esc(cat.firma)}</p>` +
-    `</div>${animar ? `<script>${JS_ENTRADA}<\/script>` : ""}</body></html>`
+    `</div><button type="button" id="pw-cs" class="pw-cs" aria-label="Cerrar el sobre"><span>✉</span> Cerrar sobre</button>` +
+    `<script>document.getElementById("pw-cs").addEventListener("click",function(){parent.postMessage({app:"pw",t:"cerrar-sobre"},"*")});<\/script>` +
+    `${animar ? `<script>${JS_ENTRADA}<\/script>` : ""}</body></html>`
+  );
+}
+
+/* ---------- cápsula del tiempo: la página que se ve mientras está sellada ---------- */
+
+function htmlSellada(cap) {
+  const cuando = new Date(cap.publicar_en);
+  const texto = cuando.toLocaleString("es-CO", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+  return (
+    `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Cápsula del tiempo</title>` +
+    `<link rel="stylesheet" href="${FUENTE_CARTA}"><style>${CSS_ENTRADA}` +
+    `html,body{margin:0}.sobre-previa{cursor:default;gap:16px;padding:20px;box-sizing:border-box;text-align:center}` +
+    `.sobre-previa .sobre{cursor:pointer}.sobre-previa .sello.cap i{transition:none}` +
+    `@keyframes no{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px) rotate(-2deg)}40%{transform:translateX(6px) rotate(2deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}` +
+    `.sobre.no{animation:no .45s ease}` +
+    `h1{margin:0;font-family:'Dancing Script',cursive;font-size:34px;color:#7a56b8;font-weight:600}` +
+    `.sub{margin:0;font-family:'Courier New',monospace;font-size:13px;color:#8a7f70;max-width:300px;line-height:1.5}` +
+    `.rejilla{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(330px,92vw)}` +
+    `.u{background:#fffdf9;border:1px solid #e8dcc8;border-radius:16px;padding:10px 4px 8px;box-shadow:0 2px 10px rgba(120,95,60,.08)}` +
+    `.u b{display:block;font:600 26px 'Courier New',monospace;color:#4b3a7a}` +
+    `.u span{font:11px 'Courier New',monospace;color:#8a7f70;letter-spacing:.08em}` +
+    `#msg{min-height:20px;margin:0;font-family:'Dancing Script',cursive;font-size:21px;color:#8a7f70}` +
+    `</style></head><body>` +
+    `<div class="sobre-previa capsula" id="s"><h1>Cápsula del tiempo</h1>` +
+    `<div class="sobre" id="sobre"><div class="papel"></div><div class="frente"></div><div class="solapa"></div>` +
+    `<div class="sello cap"><i class="m1">♥</i><i class="m2">♥</i></div></div>` +
+    `<p class="sub">Esta carta ya existe, pero todavía no se puede leer. Se abre el ${esc(texto)}.</p>` +
+    `<div class="rejilla" id="rej"></div><p id="msg"></p></div>` +
+    `<script>(function(){var T=${JSON.stringify(cap.publicar_en)},D=${Number(desfaseReloj) || 0},hecho=0;` +
+    `var U=[["días","d"],["horas","h"],["minutos","m"],["segundos","s"]],rej=document.getElementById("rej");` +
+    `U.forEach(function(u){var e=document.createElement("div");e.className="u";e.innerHTML='<b id="v-'+u[1]+'">0</b><span>'+u[0]+'</span>';rej.appendChild(e)});` +
+    `function tick(){var ms=Date.parse(T)-(Date.now()+D);if(ms<=0){document.getElementById("msg").textContent="se está abriendo…";` +
+    `["d","h","m","s"].forEach(function(k){document.getElementById("v-"+k).textContent=0});` +
+    `parent.postMessage({app:"pw",t:"abrir-ya"},"*");return}` +
+    `var s=Math.floor(ms/1000);document.getElementById("v-d").textContent=Math.floor(s/86400);document.getElementById("v-h").textContent=Math.floor(s%86400/3600);` +
+    `document.getElementById("v-m").textContent=Math.floor(s%3600/60);document.getElementById("v-s").textContent=s%60}` +
+    `tick();setInterval(tick,1000);` +
+    `var so=document.getElementById("sobre");so.addEventListener("click",function(){so.classList.remove("no");void so.offsetWidth;so.classList.add("no");` +
+    `document.getElementById("msg").textContent="todavía no… ♥";try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}` +
+    `setTimeout(function(){var m=document.getElementById("msg");if(m.textContent.indexOf("todav")===0)m.textContent=""},2200)});` +
+    `})();<\/script></body></html>`
   );
 }
 
@@ -632,18 +696,255 @@ function prepararHtml({ html, base_url }) {
     : base + html;
 }
 
+// inserta un trozo de HTML justo antes del último </body>
+function alFinal(html, trozo) {
+  const i = html.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
+  return i >= 0 ? html.slice(0, i) + trozo + html.slice(i) : html + trozo;
+}
+
+/* ---------- papel que envejece: las cartas más viejas se ven más amarillas y gastadas ---------- */
+
+const GRANO_PAPEL =
+  "url(\"data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/>' +
+      '<feColorMatrix values="0 0 0 0 .42  0 0 0 0 .30  0 0 0 0 .14  0 0 0 1.1 -.25"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>',
+  ) +
+  "\")";
+
+function conPapel(html, fecha) {
+  const anios = (Date.now() - new Date((fecha || "") + "T12:00:00").getTime()) / (365.25 * 864e5);
+  if (!isFinite(anios)) return html;
+  const t = Math.max(0, Math.min(1, anios / 3.2)); // 0 = de hoy · 1 = de hace unos 3 años o más
+  const tinte = (0.03 + 0.15 * t).toFixed(3);
+  const borde = (0.04 + 0.26 * t).toFixed(3);
+  const grano = (0.06 + 0.24 * t).toFixed(3);
+  return alFinal(
+    html,
+    `<style>html::after{content:"";position:fixed;inset:0;z-index:3;pointer-events:none;mix-blend-mode:multiply;` +
+      `background:radial-gradient(ellipse at 50% 38%,rgba(0,0,0,0) 50%,rgba(125,76,20,${borde}) 100%),` +
+      `linear-gradient(rgba(224,184,106,${tinte}),rgba(224,184,106,${tinte}))}` +
+      `html::before{content:"";position:fixed;inset:0;z-index:3;pointer-events:none;mix-blend-mode:multiply;opacity:${grano};background:${GRANO_PAPEL}}</style>`,
+  );
+}
+
+/* ---------- frase favorita: mantén presionada una frase y se marca con un corazón ---------- */
+
+// Este código corre DENTRO de la carta (por eso no usa nada de afuera). Usa el "resaltado" del navegador
+// (CSS Highlight API) para pintar las frases sin tocar el texto; si el navegador no lo tiene, no hace nada.
+function pwFrases() {
+  if (!window.CSS || !CSS.highlights || typeof Highlight === "undefined") return;
+  var BLOQ = "p,div,h1,h2,h3,h4,h5,h6,li,blockquote,td,section,article,center";
+  var EXCL = ".pw-pie,.pw-fr,.sobre-previa,script,style,noscript";
+  var est = null,
+    otra = [],
+    siguiente = 0;
+  var fr = document.querySelector(".pw-fr");
+
+  function mapa() {
+    var txt = "",
+      nodos = [],
+      ult = null,
+      n;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+      acceptNode: function (x) {
+        if (x.nodeType === 1) return x.tagName === "BR" ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        var p = x.parentNode;
+        return p && p.closest && p.closest(EXCL) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    while ((n = w.nextNode())) {
+      if (n.nodeType === 1) {
+        txt += "\n";
+        ult = null;
+        continue;
+      }
+      var b = (n.parentNode.closest && n.parentNode.closest(BLOQ)) || document.body;
+      if (ult && b !== ult && txt && txt.charAt(txt.length - 1) !== "\n") txt += "\n";
+      ult = b;
+      nodos.push({ n: n, s: txt.length });
+      txt += n.nodeValue;
+    }
+    return { txt: txt, nodos: nodos };
+  }
+
+  function pos(m, i) {
+    var lo = 0,
+      hi = m.nodos.length - 1,
+      r = m.nodos[0];
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (m.nodos[mid].s <= i) {
+        r = m.nodos[mid];
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    return { n: r.n, o: Math.min(Math.max(i - r.s, 0), r.n.nodeValue.length) };
+  }
+
+  function rango(m, frase) {
+    var i = m.txt.indexOf(frase);
+    if (i < 0 || !m.nodos.length) return null;
+    var a = pos(m, i),
+      b = pos(m, i + frase.length),
+      r = document.createRange();
+    r.setStart(a.n, a.o);
+    r.setEnd(b.n, b.o);
+    return r;
+  }
+
+  function resumen(nm, no, nombre) {
+    if (!fr) return;
+    var f = function (k) {
+      return k + (k === 1 ? " frase" : " frases");
+    };
+    fr.textContent = "";
+    if (!nm && !no) {
+      fr.textContent = "Mantén presionada una frase para marcarla ♥";
+      return;
+    }
+    if (no) {
+      var v = document.createElement("span");
+      v.className = "pw-ver";
+      v.textContent = "♥ " + nombre + " marcó " + f(no) + " · ver";
+      fr.appendChild(v);
+    }
+    if (nm) {
+      var t = document.createElement("div");
+      t.textContent = "Marcaste " + f(nm);
+      fr.appendChild(t);
+    }
+  }
+
+  function pintar() {
+    if (!est) return;
+    var m = mapa(),
+      rm = [],
+      ro = [];
+    est.mias.forEach(function (f) {
+      var r = rango(m, f);
+      if (r) rm.push(r);
+    });
+    est.otra.forEach(function (f) {
+      var r = rango(m, f);
+      if (r) ro.push(r);
+    });
+    CSS.highlights.set("pw-mia", new Highlight(...rm));
+    CSS.highlights.set("pw-otra", new Highlight(...ro));
+    otra = ro;
+    resumen(rm.length, ro.length, est.nombre || "");
+  }
+
+  function enPunto(x, y) {
+    var n, o;
+    if (document.caretRangeFromPoint) {
+      var r = document.caretRangeFromPoint(x, y);
+      if (!r) return null;
+      n = r.startContainer;
+      o = r.startOffset;
+    } else if (document.caretPositionFromPoint) {
+      var p = document.caretPositionFromPoint(x, y);
+      if (!p) return null;
+      n = p.offsetNode;
+      o = p.offset;
+    } else return null;
+    if (!n || n.nodeType !== 3) return null;
+    var m = mapa(),
+      k = -1;
+    for (var j = 0; j < m.nodos.length; j++)
+      if (m.nodos[j].n === n) {
+        k = j;
+        break;
+      }
+    if (k < 0) return null;
+    var idx = m.nodos[k].s + o,
+      t = m.txt,
+      FIN = /[.!?…\n]/,
+      a = idx,
+      b = idx;
+    while (a > 0 && !FIN.test(t.charAt(a - 1))) a--;
+    while (b < t.length && !FIN.test(t.charAt(b))) b++;
+    while (b < t.length && /[.!?…"”»)]/.test(t.charAt(b))) b++;
+    var f = t.slice(a, b).replace(/^\s+|\s+$/g, "");
+    return f.length >= 4 && f.length <= 400 ? f : null;
+  }
+
+  var tm = 0,
+    x0 = 0,
+    y0 = 0;
+  function cancelar() {
+    clearTimeout(tm);
+    tm = 0;
+  }
+  document.addEventListener("pointerdown", function (e) {
+    if (e.button > 0 || document.getElementById("sobre-previa") || !est) return;
+    var t = e.target;
+    if (t.closest && t.closest("a,button,img,.pw-pie,.pw-fr")) return;
+    if (t.classList && t.classList.contains("c") && !t.classList.contains("v")) return; // letra que aún no se escribe
+    x0 = e.clientX;
+    y0 = e.clientY;
+    cancelar();
+    tm = setTimeout(function () {
+      var f = enPunto(x0, y0);
+      if (!f) return;
+      try {
+        navigator.vibrate && navigator.vibrate(14);
+      } catch (z) {}
+      parent.postMessage({ app: "pw", t: "frase", texto: f }, "*");
+    }, 520);
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (tm && Math.hypot(e.clientX - x0, e.clientY - y0) > 9) cancelar();
+  });
+  ["pointerup", "pointercancel", "scroll"].forEach(function (ev) {
+    document.addEventListener(ev, cancelar, true);
+  });
+  // para que el dedo mantenido no seleccione texto ni abra el menú del navegador
+  document.addEventListener("selectstart", function (e) {
+    if (!(e.target.closest && e.target.closest("input,textarea"))) e.preventDefault();
+  });
+  document.addEventListener("contextmenu", function (e) {
+    if (!(e.target.closest && e.target.closest("a,img"))) e.preventDefault();
+  });
+  if (fr)
+    fr.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest(".pw-ver") || !otra.length) return;
+      var r = otra[siguiente++ % otra.length];
+      var el = r.startContainer.parentElement;
+      if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  window.addEventListener("message", function (e) {
+    var m = e.data;
+    if (!m || m.app !== "pw" || m.t !== "estado" || !m.items || !m.items.carta || !m.items.carta.fr) return;
+    est = m.items.carta.fr;
+    pintar();
+  });
+}
+
 // al final de la carta: corazón de me gusta a la izquierda y chulitos a la derecha
 const CSS_PIE_CARTA = `<style>${CSS_PIE}
 .pw-pie.pw-carta { max-width: 560px; margin: 34px auto 0; padding: 8px 18px 40px; border-top: 1px solid rgba(138, 127, 112, 0.22); }
+.pw-fr { display: none; max-width: 560px; margin: 28px auto 0; padding: 0 18px; text-align: center; box-sizing: border-box;
+  font: 12px/1.6 'Courier New', Courier, monospace; color: #8a7f70; }
+.pw-fr:empty { display: none !important; }
+.pw-on .pw-fr { display: block; }
+.pw-fr + .pw-pie.pw-carta { margin-top: 12px; }
+.pw-fr .pw-ver { cursor: pointer; color: #7a56b8; text-decoration: underline; text-underline-offset: 3px; }
+::highlight(pw-mia) { background-color: rgba(210, 59, 82, 0.16); text-decoration: underline; text-decoration-color: rgba(210, 59, 82, 0.6); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+::highlight(pw-otra) { background-color: rgba(165, 120, 230, 0.22); text-decoration: underline; text-decoration-color: rgba(140, 95, 210, 0.65); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 </style>`;
 function conPieCarta(html) {
-  const pie = CSS_PIE_CARTA + htmlPie("carta").replace('class="pw-pie"', 'class="pw-pie pw-carta"') + JS_PIE;
-  const i = html.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
-  return i >= 0 ? html.slice(0, i) + pie + html.slice(i) : html + pie;
+  const pie =
+    CSS_PIE_CARTA +
+    `<div class="pw-fr"></div>` +
+    htmlPie("carta").replace('class="pw-pie"', 'class="pw-pie pw-carta"') +
+    JS_PIE +
+    `<script>(${pwFrases.toString()})()<\/script>`;
+  return alFinal(html, pie);
 }
 
 function htmlDeCarta(c, animar = false) {
-  return conPieCarta(c.modo === "texto" ? plantillaCarta(c, animar) : prepararHtml(c));
+  return conPieCarta(conPapel(c.modo === "texto" ? plantillaCarta(c, animar) : prepararHtml(c), c.fecha));
 }
 
 /* ---------- contador "Nuestro tiempo" ---------- */
@@ -692,6 +993,161 @@ function htmlContador() {
     `document.getElementById("total").textContent="= "+dias.toLocaleString("es-CO")+" días en total"}` +
     `tick();setInterval(tick,1000);` +
     `<\/script></body></html>`
+  );
+}
+
+/* ---------- "Nuestro cielo": cada carta es una estrella ---------- */
+
+function aleatorio(semilla) {
+  let a = semilla >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const CSS_CIELO = `
+* { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+html, body { margin: 0; }
+body { min-height: 100vh; background: linear-gradient(#0d1129 0%, #1a1d49 55%, #2a2358 100%) fixed; color: #efe6d2;
+  font-family: 'Courier New', Courier, monospace; overflow-x: hidden; }
+header { text-align: center; padding: 74px 20px 4px; }
+h1 { margin: 0; font-family: 'Dancing Script', cursive; font-weight: 600; font-size: 40px; color: #f3e9d2; text-shadow: 0 0 18px rgba(200, 180, 255, 0.45); }
+header p { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.06em; color: rgba(239, 230, 210, 0.62); }
+svg { display: block; width: 100%; height: auto; }
+.fondo circle { fill: #fff; animation: titila 4s ease-in-out infinite; }
+@keyframes titila { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.85; } }
+.lineas { fill: none; stroke: rgba(220, 212, 255, 0.3); stroke-width: 1; stroke-linecap: round; }
+.lineas .sel { stroke-dasharray: 2 5; stroke: rgba(220, 212, 255, 0.2); }
+.est { cursor: pointer; }
+.est .forma { transition: transform 0.4s cubic-bezier(0.34, 1.6, 0.5, 1); transform-box: fill-box; transform-origin: center; }
+.est:active .forma, .est.activa .forma { transform: scale(1.35); }
+.est.nueva .forma { animation: late 2.2s ease-in-out infinite; }
+@keyframes late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+.est.sellada .forma { fill: rgba(255, 255, 255, 0.08); stroke: rgba(255, 255, 255, 0.8); stroke-width: 1.6; stroke-dasharray: 3 3; animation: respira 3.5s ease-in-out infinite; }
+@keyframes respira { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+.etq { font-size: 9.5px; fill: rgba(239, 230, 210, 0.58); text-anchor: middle; pointer-events: none; }
+.fugaz { position: fixed; top: 14%; right: -10%; width: 90px; height: 1.5px; opacity: 0; transform: rotate(-32deg);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff); animation: fugaz 13s ease-in 3s infinite; pointer-events: none; }
+@keyframes fugaz { 0% { opacity: 0; transform: translate(0, 0) rotate(-32deg); } 2% { opacity: 1; }
+  7% { opacity: 0; transform: translate(-300px, 190px) rotate(-32deg); } 100% { opacity: 0; } }
+.hoja { position: fixed; left: 12px; right: 12px; bottom: 14px; padding: 14px 16px; border-radius: 18px; text-align: center;
+  background: rgba(255, 253, 249, 0.95); color: #4b3a7a; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); max-width: 420px; margin: 0 auto;
+  transform: translateY(140%); transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.5, 1); }
+.hoja.abierta { transform: none; }
+.hoja b { display: block; font-family: 'Dancing Script', cursive; font-size: 24px; font-weight: 600; }
+.hoja small { display: block; margin: 2px 0 10px; color: #8a7f70; font-size: 12px; }
+.hoja button { font: bold 13px 'Courier New', monospace; padding: 9px 18px; border-radius: 999px; border: 1px solid #cdb7ea; background: #f1e9fb; color: #4b3a7a; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .fondo circle, .est .forma, .fugaz { animation: none !important; } }
+`;
+
+// formas de estrella: cada carta conserva siempre la suya (según su id)
+function formaEstrella(tipo, R, rot) {
+  const pt = (r, a) => `${(r * Math.cos(a + rot)).toFixed(1)} ${(r * Math.sin(a + rot)).toFixed(1)}`;
+  const poli = (n, ro, ri) => {
+    let d = "";
+    for (let k = 0; k < n * 2; k++) d += (k ? "L" : "M") + pt(k % 2 ? ri : ro, (Math.PI * k) / n - Math.PI / 2);
+    return d + "Z";
+  };
+  const destello = (ro, curva) => {
+    let d = "";
+    for (let k = 0; k < 4; k++) {
+      const a = (Math.PI / 2) * k - Math.PI / 2;
+      d += (k ? "" : "M" + pt(ro, a)) + `Q${pt(ro * curva, a + Math.PI / 4)} ${pt(ro, a + Math.PI / 2)}`;
+    }
+    return d + "Z";
+  };
+  switch (tipo) {
+    case 0: return destello(R, 0.0); // destello clásico de 4 puntas
+    case 1: return poli(5, R * 1.05, R * 0.46); // estrella de 5 puntas
+    case 2: return poli(6, R * 1.1, R * 0.3); // aguja de 6 puntas, fina
+    case 3: return poli(4, R * 1.15, R * 0.22); // cruz larga y delgada
+    case 4: return poli(4, R, R); // rombo (4 lados, rotado)
+    case 5: return poli(8, R * 1.05, R * 0.55); // destello de 8 puntas
+    default: return destello(R * 0.85, 0.28); // destello gordito
+  }
+}
+
+function htmlCielo() {
+  const vistas = leidas();
+  const W = 360;
+  const sub = (id, k) => (est.ok ? est[k].has(kk("carta", id)) : false);
+  // más antiguas primero, y las cápsulas selladas al final
+  const lista = cartas
+    .map((c) => ({ id: c.id, fecha: c.fecha, cat: claveCategoria(c), et: etiquetaDe(c), sellada: false }))
+    .concat(
+      capsulas.map((c) => ({ id: c.id, fecha: c.publicar_en, cat: claveCategoria(c), et: "Cápsula del tiempo", sellada: true })),
+    );
+  const n = lista.length;
+  const PASO = 92;
+  const alto = Math.max(520, 150 + n * PASO + 80);
+
+  // posición: la más nueva arriba; cada carta conserva siempre su propia "desviación"
+  const pts = lista.map((e, i) => {
+    const r = aleatorio(e.id * 7919 + 13);
+    const x = Math.min(314, Math.max(46, W / 2 + 104 * Math.sin(i * 1.25 + 0.6) + (r() - 0.5) * 40));
+    const y = 70 + (n - 1 - i) * PASO + (r() - 0.5) * 22;
+    return { ...e, x, y };
+  });
+
+  const r0 = aleatorio(20261228);
+  let fondo = "";
+  for (let i = 0; i < 90; i++)
+    fondo += `<circle cx="${(r0() * W).toFixed(1)}" cy="${(r0() * alto).toFixed(1)}" r="${(0.35 + r0() * 0.9).toFixed(2)}" style="animation-delay:${(r0() * 4).toFixed(2)}s;animation-duration:${(3 + r0() * 3).toFixed(2)}s"/>`;
+
+  const orden = [...pts].sort((a, b) => a.y - b.y);
+  let linea = "";
+  orden.forEach((p, i) => {
+    if (i) linea += `<path ${p.sellada || orden[i - 1].sellada ? 'class="sel" ' : ""}d="M${orden[i - 1].x.toFixed(1)} ${orden[i - 1].y.toFixed(1)} L${p.x.toFixed(1)} ${p.y.toFixed(1)}"/>`;
+  });
+
+  const ahora = Date.now();
+  let estrellas = "";
+  pts.forEach((p) => {
+    const mia = sub(p.id, "gMios");
+    const otra = sub(p.id, "gOtra");
+    const R = p.sellada ? 14 : 11 + (mia || otra ? 3 : 0) + (mia && otra ? 2 : 0);
+    const tonos = p.cat === "el" ? ["#a8d4ff", "#9ec5ff", "#c2e4ff", "#8fd0f0"] : ["#d8c4ff", "#e6c8ff", "#f0c4e8", "#c9b8ff"];
+    const color = p.sellada ? "#fff" : mia && otra ? "#ffe08a" : tonos[Math.floor(aleatorio(p.id * 31 + 5)() * tonos.length)];
+    const rr = aleatorio(p.id * 104729 + 7);
+    const tipo = p.sellada ? 0 : Math.floor(rr() * 7);
+    const tam = p.sellada ? 1 : 0.8 + rr() * 0.5;
+    const giro = tipo === 4 ? Math.PI / 4 : (rr() - 0.5) * 0.7;
+    const forma = formaEstrella(tipo, R * tam, p.sellada ? 0 : giro);
+    const halo = !p.sellada && (mia || otra) ? `<circle r="${R + 9}" fill="url(#h${mia && otra ? "o" : "r"})"/>` : "";
+    const nueva = !p.sellada && !vistas.has(p.id) && !SIN_AVISO_NUEVA.includes(p.fecha);
+    const cuando = p.sellada ? Math.max(1, Math.ceil((new Date(p.fecha) - ahora) / 864e5)) : 0;
+    const dato = p.sellada ? `se abre en ${cuando} ${cuando === 1 ? "día" : "días"}` : p.et;
+    estrellas +=
+      `<g class="est${p.sellada ? " sellada" : ""}${nueva ? " nueva" : ""}" data-id="${p.id}" data-s="${p.sellada ? 1 : 0}" data-t="${esc(p.sellada ? "Cápsula del tiempo" : p.et)}" data-d="${esc(dato)}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})">` +
+      `<circle r="28" fill="transparent"/>${halo}<path class="forma" d="${forma}" fill="${color}"/>` +
+      (p.sellada ? "" : `<circle r="2.2" fill="#fff"/>`) +
+      `<text class="etq" y="${R + 15}">${esc(p.sellada ? dato : p.et)}</text></g>`;
+  });
+
+  return (
+    `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Nuestro cielo</title>` +
+    `<link rel="stylesheet" href="${FUENTE_CARTA}"><style>${CSS_CIELO}</style></head><body>` +
+    `<header><h1>Nuestro cielo</h1><p>cada carta es una estrella · ${cartas.length} ${cartas.length === 1 ? "estrella" : "estrellas"}${capsulas.length ? ` · ${capsulas.length} por encenderse` : ""}</p></header>` +
+    `<svg viewBox="0 0 ${W} ${alto}" role="img" aria-label="Constelación de cartas">` +
+    `<defs><radialGradient id="hr"><stop offset="0" stop-color="#ffb3c1" stop-opacity=".55"/><stop offset="1" stop-color="#ffb3c1" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="ho"><stop offset="0" stop-color="#ffe08a" stop-opacity=".7"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient></defs>` +
+    `<g class="fondo">${fondo}</g><g class="lineas">${linea}</g>${estrellas}</svg>` +
+    `<div class="fugaz"></div>` +
+    `<div class="hoja" id="hoja"><b id="h-t"></b><small id="h-d"></small><button id="h-b" type="button">Abrir carta</button></div>` +
+    `<script>(function(){var hoja=document.getElementById("hoja"),sel=null;` +
+    `function cerrar(){hoja.classList.remove("abierta");if(sel)sel.classList.remove("activa");sel=null}` +
+    `document.addEventListener("click",function(e){var g=e.target.closest&&e.target.closest(".est");` +
+    `if(!g){if(!e.target.closest||!e.target.closest(".hoja"))cerrar();return}` +
+    `if(sel)sel.classList.remove("activa");sel=g;g.classList.add("activa");` +
+    `document.getElementById("h-t").textContent=g.dataset.t;document.getElementById("h-d").textContent=g.dataset.d;` +
+    `var b=document.getElementById("h-b");b.textContent=g.dataset.s==="1"?"Ver la cápsula":"Abrir carta";hoja.classList.add("abierta");` +
+    `try{navigator.vibrate&&navigator.vibrate(8)}catch(x){}});` +
+    `document.getElementById("h-b").addEventListener("click",function(){if(sel)parent.postMessage({app:"pw",t:"abrir",id:Number(sel.dataset.id),sellada:sel.dataset.s==="1"},"*")});` +
+    `})();<\/script></body></html>`
   );
 }
 
@@ -805,7 +1261,8 @@ function renderMenu() {
 
   Object.keys(CATEGORIAS).forEach((clave) => {
     const grupo = cartas.filter((c) => claveCategoria(c) === clave);
-    if (!grupo.length) return; // no se muestra una categoría vacía
+    const selladas = capsulas.filter((c) => claveCategoria(c) === clave);
+    if (!grupo.length && !selladas.length) return; // no se muestra una categoría vacía
 
     const titulo = document.createElement("div");
     titulo.className = `cat-titulo cat-${clave}`;
@@ -828,8 +1285,25 @@ function renderMenu() {
       a.querySelector(".label").textContent = etiquetaDe(c);
       cont.appendChild(a);
     });
+
+    // cápsulas del tiempo: existen, pero todavía no se pueden leer
+    selladas.forEach((c) => {
+      const a = document.createElement("a");
+      a.className = `menu-item sellada cat-${clave}`;
+      a.href = `#sellada-${c.id}`;
+      a.dataset.key = `sellada-${c.id}`;
+      a.innerHTML = `<span class="material-icons">lock</span><span class="label"></span>`;
+      a.querySelector(".label").textContent = "Cápsula · " + fechaCorta(c.publicar_en);
+      cont.appendChild(a);
+    });
   });
   marcarActivo();
+}
+
+function fechaCorta(iso) {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}‑${p(d.getMonth() + 1)}‑${d.getFullYear()}`;
 }
 
 function marcarActivo() {
@@ -920,14 +1394,15 @@ function registrarLectura(id) {
   } catch {}
 }
 
-async function abrirCarta(id) {
+async function abrirCarta(id, forzarSobre = false) {
   const token = ++peticion;
   let carta = cache.get(id);
 
   if (!carta) {
     const cols = "modo, fecha, html, base_url, texto, despedida, fecha_mostrar";
     const pedir = (c) => sb.from("cartas").select(c).eq("id", id).single();
-    let { data, error } = await pedir(cols + ", categoria");
+    let { data, error } = await pedir(cols + ", categoria, capsula");
+    if (error) ({ data, error } = await pedir(cols + ", categoria"));
     if (error) ({ data, error } = await pedir(cols));
     if (token !== peticion) return;
     if (error) {
@@ -947,7 +1422,8 @@ async function abrirCarta(id) {
   }
   if (token !== peticion) return;
 
-  const animar = !ANIMAR_SOLO_LA_PRIMERA_VEZ || !leidas().has(id);
+  const animar = forzarSobre || !ANIMAR_SOLO_LA_PRIMERA_VEZ || !leidas().has(id);
+  carta.fecha = carta.fecha || (cartas.find((c) => c.id === id) || {}).fecha;
   mostrarEnVisor(htmlDeCarta(carta, animar));
   prepararReaccion(id);
   anotarLeido("carta", id, cartas.find((c) => c.id === id));
@@ -964,6 +1440,19 @@ async function route() {
   if (key === "contador") {
     peticion++;
     return mostrarEnVisor(htmlContador());
+  }
+  if (key === "cielo") {
+    peticion++;
+    return mostrarEnVisor(htmlCielo());
+  }
+  if (key.startsWith("sellada-")) {
+    const id = Number(key.slice(8));
+    const cap = capsulas.find((c) => c.id === id);
+    if (cap) {
+      peticion++;
+      return mostrarEnVisor(htmlSellada(cap));
+    }
+    if (cartas.some((c) => c.id === id)) return abrirCarta(id);
   }
   if (key.startsWith("carta-")) {
     const id = Number(key.slice(6));
@@ -1105,7 +1594,49 @@ function estadoDeCarta() {
   const c = barra.id ? cartas.find((x) => x.id === barra.id) : null;
   if (!c) return null;
   const g = resumenGusto("carta", barra.id, c);
-  return { mio: g.mia, cnt: g.cnt, txt: g.txt, n: esMio(c) ? nivelChulos("carta", barra.id) : 0 };
+  const fr =
+    frases.ok && frases.carta === barra.id
+      ? { mias: [...frases.mias], otra: [...frases.otra], nombre: nombreOtra() }
+      : null;
+  return { mio: g.mia, cnt: g.cnt, txt: g.txt, n: esMio(c) ? nivelChulos("carta", barra.id) : 0, fr };
+}
+
+// frases marcadas con corazón en la carta abierta
+const frases = { ok: false, carta: null, mias: new Set(), otra: new Set() };
+
+async function cargarFrases(id) {
+  try {
+    const r = await sb.from("frases_gusto").select("user_id, texto").eq("carta_id", id);
+    if (r.error) {
+      frases.ok = false;
+      return;
+    }
+    frases.ok = true;
+    frases.carta = id;
+    frases.mias = new Set();
+    frases.otra = new Set();
+    (r.data || []).forEach((f) => (f.user_id === miId ? frases.mias : frases.otra).add(f.texto));
+  } catch {
+    frases.ok = false;
+  }
+}
+
+async function alternarFrase(id, texto) {
+  texto = String(texto || "").trim().slice(0, 400);
+  if (!frases.ok || frases.carta !== id || texto.length < 4) return;
+  const tenia = frases.mias.has(texto);
+  if (tenia) frases.mias.delete(texto);
+  else frases.mias.add(texto);
+  pintarBarra();
+  const { error } = tenia
+    ? await sb.from("frases_gusto").delete().eq("carta_id", id).eq("user_id", miId).eq("texto", texto)
+    : await sb.from("frases_gusto").insert({ carta_id: id, texto });
+  if (error && error.code !== "23505") {
+    console.error(error);
+    if (tenia) frases.mias.add(texto);
+    else frases.mias.delete(texto);
+    pintarBarra();
+  }
 }
 
 function pintarBarra() {
@@ -1123,7 +1654,7 @@ function ocultarReaccion() {
 
 async function prepararReaccion(id) {
   barra = { id };
-  if (!est.ok) await cargarEstados();
+  await Promise.all([est.ok ? null : cargarEstados(), cargarFrases(id)]);
   if (barra.id === id) pintarBarra();
 }
 
@@ -1160,6 +1691,15 @@ window.addEventListener("message", (e) => {
   } else if (m.t === "gusto") {
     if (portafolio) alternarGusto("cancion", id);
     else if (barra.id) alternarGusto("carta", barra.id);
+  } else if (m.t === "cerrar-sobre") {
+    if (!portafolio && barra.id) abrirCarta(barra.id, true);
+  } else if (m.t === "abrir-ya") {
+    if (claveActual().startsWith("sellada-")) cargarCartas(); // llegó la hora: la carta ya debería estar publicada
+  } else if (m.t === "abrir") {
+    const k = m.sellada ? "sellada-" : "carta-";
+    if (Number.isInteger(id) && id > 0) location.hash = "#" + k + id;
+  } else if (m.t === "frase") {
+    if (!portafolio && barra.id) alternarFrase(barra.id, m.texto);
   } else if (m.t === "vista" && portafolio) {
     const c = portafolioItems.find((x) => x.id === id);
     if (c) anotarLeido("cancion", id, c).then(() => {});
@@ -1222,6 +1762,9 @@ function escucharCambios() {
       .on("postgres_changes", { event: "*", schema: "public", table: "canciones" }, hayCambio)
       .on("postgres_changes", { event: "*", schema: "public", table: "recibos" }, hayEstado)
       .on("postgres_changes", { event: "*", schema: "public", table: "me_gusta" }, hayEstado)
+      .on("postgres_changes", { event: "*", schema: "public", table: "frases_gusto" }, () => {
+        if (barra.id) cargarFrases(barra.id).then(pintarBarra);
+      })
       .subscribe();
   } catch (e) {
     console.warn("Sin cambios en vivo:", e);
@@ -1315,7 +1858,9 @@ async function cargarCartas() {
       .select(cols)
       .order("fecha", { ascending: true })
       .order("id", { ascending: true });
-  let { data, error } = await pedir("id, fecha, etiqueta, categoria, creado_por, " + COLS_EXTRA);
+  let { data, error } = await pedir("id, fecha, etiqueta, categoria, creado_por, capsula, " + COLS_EXTRA);
+  tieneCapsula = !error;
+  if (error) ({ data, error } = await pedir("id, fecha, etiqueta, categoria, creado_por, " + COLS_EXTRA));
   tieneExtras = !error;
   if (error) ({ data, error } = await pedir("id, fecha, etiqueta, categoria, creado_por"));
   if (error) ({ data, error } = await pedir("id, fecha, etiqueta, categoria"));
@@ -1334,14 +1879,29 @@ async function cargarCartas() {
   todasCartas = error ? [] : data;
   cartas = todasCartas.filter((c) => estadoDe(c) === "publicada"); // el menú solo muestra lo publicado
   if (!error && !offlineUsado) guardarOff("cartas", cartas);
+  await cargarCapsulas();
   renderMenu();
   if (isAdmin || tieneExtras) renderTodoAdmin();
   marcarRecibidos("carta", cartas);
+  // si estaba mirando una cápsula y ya se abrió, se abre sola la carta
+  const k = claveActual();
+  if (k.startsWith("sellada-") && cartas.some((c) => c.id === Number(k.slice(8)))) location.hash = "#carta-" + k.slice(8);
+}
+
+async function cargarCapsulas() {
+  capsulas = [];
+  if (!tieneCapsula || !sb) return;
+  try {
+    const { data, error } = await sb.rpc("capsulas_selladas");
+    if (!error && data) capsulas = data.filter((c) => new Date(c.publicar_en) > new Date());
+  } catch {}
 }
 
 /* ---------- panel de administración: general ---------- */
 
 const COLS_EXTRA = "es_borrador, publicar_en, borrada_en";
+let tieneCapsula = false; // true cuando ya se ejecutó capsula-frases.sql
+let capsulas = []; // cartas selladas: { id, publicar_en, categoria }
 const NOMBRE_OTRA = "Zoe"; // la otra persona (para el resumen)
 let tieneExtras = false; // true cuando ya se ejecutó panel.sql (papelera, borradores, programar)
 let todasCartas = []; // todas las filas que ve esta cuenta (incluye borradores y papelera)
@@ -1824,6 +2384,7 @@ function alCambiarEstado(p) {
   const est = $(`${p}-estado`).value;
   $(`${p}-prog-wrap`).classList.toggle("hidden", est !== "programada");
   $(`${p}-programar`).textContent = est === "programada" ? "Quitar programación" : "Programar…";
+  if (p === "a") $("a-capsula-wrap").classList.toggle("hidden", est !== "programada" || !tieneCapsula);
   if (est === "programada" && !$(`${p}-prog`).value) {
     const m = new Date();
     m.setDate(m.getDate() + 1);
@@ -1851,6 +2412,7 @@ function aplicarEstado(p, item) {
   // un borrador se "publica" con el botón principal; para seguir como borrador está "Guardar borrador"
   $(`${p}-estado`).value = e === "programada" ? "programada" : "ahora";
   $(`${p}-prog`).value = e === "programada" ? aInputLocal(item.publicar_en) : "";
+  if (p === "a") $("a-capsula").checked = !!(item && item.capsula);
   alCambiarEstado(p);
 }
 
@@ -1927,7 +2489,7 @@ function chipsDe(item) {
   let h = `<span class="chip cat-${k}">${esc(CATEGORIAS[k].nombre)}</span>`;
   const e = estadoDe(item);
   if (e === "borrador") h += `<span class="chip est est-borrador">Borrador</span>`;
-  if (e === "programada") h += `<span class="chip est est-prog">Programada · ${esc(fechaHora(item.publicar_en))}</span>`;
+  if (e === "programada") h += `<span class="chip est est-prog">${item.capsula ? "Cápsula" : "Programada"} · ${esc(fechaHora(item.publicar_en))}</span>`;
   return h;
 }
 
@@ -2101,6 +2663,10 @@ async function guardar(e) {
   const est = leerEstado("a", comoBorrador);
   if (est.error) return msgAdmin(est.error, true);
   Object.assign(fila, est.fila);
+  if (tieneCapsula) {
+    if (fila.publicar_en) fila.capsula = $("a-capsula").checked; // programada: ¿se ve sellada en el menú?
+    else if (!fila.es_borrador && estadoInicial.a !== "publicada") fila.capsula = false; // se publicó antes de tiempo
+  }
 
   $("a-guardar").disabled = true;
   let fallo = false;

@@ -779,3 +779,12 @@ iframe#viewer.cargando {
 .ayuda-ia .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; white-space: nowrap; }
 .ayuda-ia .btn .material-icons { font-size: 17px; max-width: 20px; overflow: hidden; }
 .ayuda-ia .btn.copiado { background: #e3f3e5; border-color: #bfe0c4; color: #2e6a36; }
+
+/* ---------- cápsula del tiempo ---------- */
+.check-capsula { display: flex; align-items: flex-start; gap: 10px; margin: 10px 0 2px; padding: 10px 12px;
+  border: 1px dashed var(--borde); border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--suave); }
+.check-capsula input { margin-top: 3px; accent-color: #8f1d33; }
+.check-capsula b { color: #8f1d33; }
+.check-capsula.hidden { display: none; }
+.menu-item.sellada .label { font-style: italic; opacity: 0.75; }
+.menu-item.sellada .material-icons { color: #8f1d33; }

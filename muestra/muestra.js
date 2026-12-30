@@ -129,6 +129,7 @@
       var sesion = { user: { id: "muestra", email: "muestra@invitado.local" } };
       return {
         from: function (t) { return consulta(t, url, key); },
+        rpc: function () { return Promise.resolve({ data: [], error: { message: "Modo muestra" } }); },
         auth: {
           getSession: function () { return Promise.resolve({ data: { session: sesion } }); },
           onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; },

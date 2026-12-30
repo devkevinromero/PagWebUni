@@ -20,7 +20,7 @@
       href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="../style.css?v=20261228c" />
+    <link rel="stylesheet" href="../style.css?v=20261230a" />
   </head>
   <body class="bloqueado">
     <!-- INICIO DE SESIÓN -->
@@ -66,6 +66,12 @@
         <a href="#portafolio" class="menu-item" data-key="portafolio">
           <span class="material-icons">library_music</span>
           <span class="label">Portafolio Spotify</span>
+        </a>
+
+        <!-- NUESTRO CIELO -->
+        <a href="#cielo" class="menu-item" data-key="cielo">
+          <span class="material-icons">nights_stay</span>
+          <span class="label">Nuestro cielo</span>
         </a>
 
         <!-- CONTADOR -->
@@ -272,6 +278,10 @@
               Se publica el
               <input type="datetime-local" id="a-prog" />
             </label>
+            <label id="a-capsula-wrap" class="check-capsula hidden">
+              <input type="checkbox" id="a-capsula" />
+              <span><b>Cápsula del tiempo</b> · en el menú se ve sellada, con cuenta regresiva (sin poder leerla antes)</span>
+            </label>
 
             <div class="acciones-form">
               <button type="submit" class="btn grande" id="a-guardar">Publicar carta</button>
@@ -368,6 +378,6 @@
       </div>
     </div>
     <script src="muestra.js"></script>
-    <script src="../app.js?v=20261228c"></script>
+    <script src="../app.js?v=20261230a"></script>
   </body>
 </html>
